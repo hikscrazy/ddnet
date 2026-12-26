@@ -228,7 +228,7 @@ MACRO_CONFIG_STR(ClDummy7SkinEyes, dummy7_skin_eyes, protocol7::MAX_SKIN_ARRAY_S
 
 MACRO_CONFIG_INT(UiPage, ui_page, 6, 6, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface page")
 MACRO_CONFIG_INT(ClStretch, cl_stretch, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch 4:3")
-MACRO_CONFIG_INT(ClTeeShadow, cl_tee_shadow, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Drop shadow under tees")
+MACRO_CONFIG_INT(ClSightShadow, cl_sight_shadow, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Darkness of the area hidden behind blocks")
 MACRO_CONFIG_INT(UiSettingsPage, ui_settings_page, 0, 0, 11, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface settings page")
 MACRO_CONFIG_INT(UiToolboxPage, ui_toolbox_page, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Toolbox page")
 MACRO_CONFIG_STR(UiServerAddress, ui_server_address, 1024, "localhost:8303", CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_INSENSITIVE, "Interface server address")

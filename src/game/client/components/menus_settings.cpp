@@ -132,8 +132,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 			g_Config.m_ClStretch ^= 1;
 		MainView.HSplitTop(10.0f, nullptr, &MainView);
 		MainView.HSplitTop(30.0f, &Option, &MainView);
-		if(DoButton_CheckBox(&g_Config.m_ClTeeShadow, "Тени", g_Config.m_ClTeeShadow, &Option))
-			g_Config.m_ClTeeShadow ^= 1;
+		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
 	}
 	else
 	{
