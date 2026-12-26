@@ -12,7 +12,7 @@ jobs:
     - name: Tools
       run: |
         sudo apt-get update -y
-        sudo apt-get install -y ninja-build openjdk-21-jdk openssl
+        sudo apt-get install -y ninja-build openjdk-21-jdk openssl glslang-tools spirv-tools
         curl -LO https://github.com/Kitware/CMake/releases/download/v3.22.1/cmake-3.22.1-Linux-x86_64.tar.gz
         mkdir -p /home/runner/cmake
         tar --strip-components 1 -C /home/runner/cmake -xf cmake-3.22.1-Linux-x86_64.tar.gz
@@ -20,8 +20,6 @@ jobs:
         cargo install cargo-ndk
         rustup target add aarch64-linux-android
         scripts/android/download_android_sdk.sh /home/runner
-
-    -sudo apt-get install -y ninja-build openjdk-21-jdk openssl glslang-tools spirv-tools
 
     - name: Build APK
       env:
