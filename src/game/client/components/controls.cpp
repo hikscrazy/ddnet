@@ -295,10 +295,10 @@ int CControls::SnapInput(int *pData)
 		m_aInputData[g_Config.m_ClDummy].m_TargetX = (int)m_aMousePos[g_Config.m_ClDummy].x;
 		m_aInputData[g_Config.m_ClDummy].m_TargetY = (int)m_aMousePos[g_Config.m_ClDummy].y;
 
-		// pistol autofire while fire is held, only on the own local server
+		// pistol autofire while fire is held. Not in PvP modes, where the pistol hurts others
 		const NETADDR &Address = Client()->ServerAddress();
 		const bool Loopback = ((Address.type & NETTYPE_IPV4) != 0 && Address.ip[0] == 127) || ((Address.type & NETTYPE_IPV6) != 0 && Address.ip[15] == 1 && Address.ip[0] == 0 && Address.ip[1] == 0);
-		if(g_Config.m_ClLocalAutoFire && Loopback && (m_aInputData[g_Config.m_ClDummy].m_Fire & 1) != 0 &&
+		if(g_Config.m_ClLocalAutoFire && (Loopback || GameClient()->m_GameInfo.m_PredictDDRace) && (m_aInputData[g_Config.m_ClDummy].m_Fire & 1) != 0 &&
 			GameClient()->m_Snap.m_pLocalCharacter && GameClient()->m_Snap.m_pLocalCharacter->m_Weapon == WEAPON_GUN)
 		{
 			static int64_t s_LastShot = 0;

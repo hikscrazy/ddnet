@@ -14,7 +14,6 @@
 
 static constexpr float TILE = 32.0f;
 static constexpr int NUM_RAYS = 1440;
-static constexpr float SOFT_EDGE = 6.0f;
 
 bool CSightShadow::IsActive() const
 {
@@ -91,6 +90,8 @@ void CSightShadow::OnRender()
 	const ColorRGBA Dark(0.0f, 0.0f, 0.0f, g_Config.m_ClSightShadow / 100.0f);
 	const ColorRGBA Clear(0.0f, 0.0f, 0.0f, 0.0f);
 
+	const float ShadowLength = g_Config.m_ClSightShadowLength * TILE;
+
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
 	vec2 PrevDir(1.0f, 0.0f);
@@ -102,17 +103,11 @@ void CSightShadow::OnRender()
 		const float Start = CastRay(Eye, Dir, Far, true);
 		if(PrevStart < Far || Start < Far)
 		{
+			// the shadow is dark right behind the block and fades out with distance
 			const vec2 A = Eye + PrevDir * PrevStart;
 			const vec2 B = Eye + Dir * Start;
-			const vec2 SoftA = A + PrevDir * SOFT_EDGE;
-			const vec2 SoftB = B + Dir * SOFT_EDGE;
-
-			Graphics()->SetColor4(Clear, Clear, Dark, Dark);
-			const IGraphics::CFreeformItem Edge(A, B, SoftA, SoftB);
-			Graphics()->QuadsDrawFreeform(&Edge, 1);
-
-			Graphics()->SetColor4(Dark, Dark, Dark, Dark);
-			const IGraphics::CFreeformItem Shadow(SoftA, SoftB, Eye + PrevDir * (Far + 2.0f * TILE), Eye + Dir * (Far + 2.0f * TILE));
+			Graphics()->SetColor4(Dark, Dark, Clear, Clear);
+			const IGraphics::CFreeformItem Shadow(A, B, A + PrevDir * ShadowLength, B + Dir * ShadowLength);
 			Graphics()->QuadsDrawFreeform(&Shadow, 1);
 		}
 		PrevDir = Dir;

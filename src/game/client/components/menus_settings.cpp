@@ -49,6 +49,8 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadowLength, &g_Config.m_ClSightShadowLength, &Option, "Длина тени", 1, 10);
 	}
 	else if(s_Page == 1)
 	{
@@ -76,7 +78,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		}
 
 		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (свой сервер)", g_Config.m_ClLocalAutoFire, &Option))
+		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
 			g_Config.m_ClLocalAutoFire ^= 1;
 	}
 	else if(s_Page == 2)
