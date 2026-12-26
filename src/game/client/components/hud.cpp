@@ -1676,6 +1676,8 @@ void CHud::OnRender()
 	m_Height = 300.0f;
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 
+	GameClient()->m_Weather.RenderFlash(m_Width, m_Height);
+
 	if(g_Config.m_ClColonization)
 	{
 		const char *pLabel = "режим колонизации";

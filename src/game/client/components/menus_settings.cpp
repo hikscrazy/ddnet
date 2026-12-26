@@ -30,13 +30,13 @@ void CMenus::PopupConfirmColonization()
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	static int s_Page = 0;
-	static CButtonContainer s_aPageButtons[6];
-	const char *apPages[6] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Лишнее"};
+	static CButtonContainer s_aPageButtons[7];
+	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Лишнее", "Погода"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 6.0f;
-	for(int i = 0; i < 6; i++)
+	const float Width = Bar.w / 7.0f;
+	for(int i = 0; i < 7; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -98,6 +98,46 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			else
 				PopupConfirm("Предупреждение", "ВЫ УВЕРЕНЫ?", "КОЛОНИЗАЦИЯ", "отмена", &CMenus::PopupConfirmColonization);
 		}
+	}
+	else if(s_Page == 6)
+	{
+		const auto &&Row = [&]() {
+			MainView.HSplitTop(22.0f, &Option, &MainView);
+			MainView.HSplitTop(5.0f, nullptr, &MainView);
+		};
+		const auto &&Slider = [&](int *pValue, const char *pName, int Min, int Max) {
+			Row();
+			Ui()->DoScrollbarOption(pValue, pValue, &Option, pName, Min, Max);
+		};
+		const auto &&CheckBox = [&](int *pValue, const char *pName) {
+			Row();
+			if(DoButton_CheckBox(pValue, pName, *pValue, &Option))
+				*pValue ^= 1;
+		};
+
+		Row();
+		static CButtonContainer s_aRainButtons[4];
+		const char *apModes[4] = {"Без дождя", "Тихий", "Обычный", "Ливень"};
+		CUIRect Modes = Option;
+		for(int i = 0; i < 4; i++)
+		{
+			Modes.VSplitLeft(Option.w / 4.0f, &Button, &Modes);
+			Button.VMargin(3.0f, &Button);
+			if(DoButton_Menu(&s_aRainButtons[i], apModes[i], g_Config.m_ClRainMode == i, &Button))
+			{
+				g_Config.m_ClRainMode = i;
+				g_Config.m_ClRainAuto = 0;
+			}
+		}
+		CheckBox(&g_Config.m_ClRainAuto, "Дождь сам включается и выключается");
+		Slider(&g_Config.m_ClRainAngle, "Наклон дождя", -45, 45);
+		Slider(&g_Config.m_ClRainVolume, "Громкость дождя", 0, 100);
+		CheckBox(&g_Config.m_ClRainLightning, "Случайные молнии во время дождя");
+		CheckBox(&g_Config.m_ClFreezeLightning, "Молния при заморозке");
+		Slider(&g_Config.m_ClLightningStrength, "Сила молнии", 1, 10);
+		Slider(&g_Config.m_ClLightningHue, "Цвет молнии", 0, 360);
+		Slider(&g_Config.m_ClLightningBrightness, "Яркость", 0, 100);
+		Slider(&g_Config.m_ClLightningFlash, "Вспышка", 0, 100);
 	}
 	else if(s_Page == 5)
 	{

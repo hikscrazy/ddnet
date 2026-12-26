@@ -1312,6 +1312,8 @@ set(EXPECTED_DATA
   audio/vo_teefault_spawn-05.wv
   audio/vo_teefault_spawn-06.wv
   audio/vo_teefault_spawn-07.wv
+  audio/weather_rain.opus
+  audio/weather_thunder.opus
   audio/wp_flump_explo-01.wv
   audio/wp_flump_explo-02.wv
   audio/wp_flump_explo-03.wv
@@ -2075,7 +2077,7 @@ set(EXPECTED_DATA
   # tidy-alphabetical-end
 )
 
-set_glob(DATA GLOB_RECURSE "cfg;frag;json;map;otf;png;rules;ttc;ttf;txt;vert;wv" data ${EXPECTED_DATA})
+set_glob(DATA GLOB_RECURSE "cfg;frag;json;map;opus;otf;png;rules;ttc;ttf;txt;vert;wv" data ${EXPECTED_DATA})
 
 ########################################################################
 # COPY DATA AND SHARED LIBS
@@ -2763,6 +2765,8 @@ if(CLIENT)
     components/touch_controls.h
     components/voting.cpp
     components/voting.h
+    components/weather.cpp
+    components/weather.h
     gameclient.cpp
     gameclient.h
     laser_data.cpp

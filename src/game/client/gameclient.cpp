@@ -151,6 +151,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Particles.m_RenderGeneral,
 					      &m_FreezeBars,
 					      &m_DamageInd,
+					      &m_Weather,
 					      &m_SightShadow, // after the world, so everything in it gets dark
 					      &m_Hud,
 					      &m_Spectator,

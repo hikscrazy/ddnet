@@ -71,6 +71,7 @@
 #include "components/statboard.h"
 #include "components/touch_controls.h"
 #include "components/voting.h"
+#include "components/weather.h"
 
 #include <memory>
 #include <vector>
@@ -198,6 +199,7 @@ public:
 	CMapLayers m_MapLayersForeground = CMapLayers{ERenderType::RENDERTYPE_FOREGROUND};
 	CSightShadow m_SightShadow;
 	CColonization m_Colonization;
+	CWeather m_Weather;
 	CBackground m_Background;
 	CMenuBackground m_MenuBackground;
 

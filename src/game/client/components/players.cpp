@@ -863,6 +863,19 @@ void CPlayers::RenderPlayer(
 		RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, ShadowPosition, g_Config.m_ClUnpredictedShadowAlpha / 100.f); // render ghost
 	}
 
+	// a wet tee looks darker and bluish
+	if(Local && GameClient()->m_Weather.Wetness() > 0.0f)
+	{
+		const float Wet = GameClient()->m_Weather.Wetness();
+		const auto &&Soak = [Wet](ColorRGBA &Color) {
+			Color.r *= 1.0f - 0.4f * Wet;
+			Color.g *= 1.0f - 0.25f * Wet;
+			Color.b *= 1.0f - 0.05f * Wet;
+		};
+		Soak(RenderInfo.m_ColorBody);
+		Soak(RenderInfo.m_ColorFeet);
+	}
+
 	RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, Position, Alpha);
 
 	float TeeAnimScale, TeeBaseSize;
