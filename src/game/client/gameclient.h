@@ -34,6 +34,7 @@
 #include "components/camera.h"
 #include "components/censor.h"
 #include "components/chat.h"
+#include "components/colonization.h"
 #include "components/console.h"
 #include "components/controls.h"
 #include "components/countryflags.h"
@@ -191,6 +192,7 @@ public:
 	CMapLayers m_MapLayersBackground = CMapLayers{ERenderType::RENDERTYPE_BACKGROUND};
 	CMapLayers m_MapLayersForeground = CMapLayers{ERenderType::RENDERTYPE_FOREGROUND};
 	CSightShadow m_SightShadow;
+	CColonization m_Colonization;
 	CBackground m_Background;
 	CMenuBackground m_MenuBackground;
 

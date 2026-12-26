@@ -22,16 +22,21 @@ void CMenus::SetNeedSendInfo()
 		m_NeedSendinfo = true;
 }
 
+void CMenus::PopupConfirmColonization()
+{
+	g_Config.m_ClColonization = 1;
+}
+
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	static int s_Page = 0;
-	static CButtonContainer s_aPageButtons[4];
-	const char *apPages[4] = {"Визуалы", "Настройки", "Оптимизация", "Авторы"};
+	static CButtonContainer s_aPageButtons[5];
+	const char *apPages[5] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 4.0f;
-	for(int i = 0; i < 4; i++)
+	const float Width = Bar.w / 5.0f;
+	for(int i = 0; i < 5; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -87,10 +92,24 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(DoButton_CheckBox(&g_Config.m_ClNoParticles, "Убрать частицы", g_Config.m_ClNoParticles, &Option))
 			g_Config.m_ClNoParticles ^= 1;
 	}
+	else if(s_Page == 3)
+	{
+		NextRow();
+		static CButtonContainer s_ColonizationButton;
+		if(DoButton_Menu(&s_ColonizationButton, g_Config.m_ClColonization ? "Выключить колонизацию" : "КОЛОНИЗАЦИЯ", 0, &Option))
+		{
+			if(g_Config.m_ClColonization)
+				g_Config.m_ClColonization = 0;
+			else
+				PopupConfirm("Предупреждение", "ВЫ УВЕРЕНЫ?", "КОЛОНИЗАЦИЯ", "отмена", &CMenus::PopupConfirmColonization);
+		}
+	}
 	else
 	{
 		NextRow();
 		Ui()->DoLabel(&Option, "клиент от: enterly1209-tg (enterSON1209-ddnet)", 16.0f, TEXTALIGN_MC);
+		NextRow();
+		Ui()->DoLabel(&Option, "FAT: добавил колонизацию.", 16.0f, TEXTALIGN_MC);
 	}
 }
 

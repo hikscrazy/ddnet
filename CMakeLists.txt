@@ -1609,6 +1609,7 @@ set(EXPECTED_DATA
   countryflags/ZW.png
   countryflags/default.png
   countryflags/index.txt
+    colonization.png
   deadtee.png
   debug_font.png
   editor/audio_source.png
@@ -2663,6 +2664,8 @@ if(CLIENT)
     components/censor.h
     components/chat.cpp
     components/chat.h
+    components/colonization.cpp
+    components/colonization.h
     components/community_icons.cpp
     components/community_icons.h
     components/console.cpp

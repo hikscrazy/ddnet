@@ -1676,6 +1676,12 @@ void CHud::OnRender()
 	m_Height = 300.0f;
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 
+	if(g_Config.m_ClColonization)
+	{
+		const char *pLabel = "режим колонизации";
+		TextRender()->Text(m_Width - TextRender()->TextWidth(8.0f, pLabel) - 5.0f, 1.0f, 8.0f, pLabel);
+	}
+
 #if defined(CONF_VIDEORECORDER)
 	if((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud))
 #else

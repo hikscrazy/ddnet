@@ -68,7 +68,9 @@ bool CSightShadow::IsHidden(vec2 Pos) const
 	const float Length = distance(Eye, Pos);
 	if(Length < TILE)
 		return false;
-	return CastRay(Eye, (Pos - Eye) / Length, Length, false) < Length;
+	// the same area which OnRender darkens: behind the wall, within the shadow length
+	const float Start = CastRay(Eye, (Pos - Eye) / Length, Length, true);
+	return Start < Length && Length - Start < g_Config.m_ClSightShadowLength * TILE;
 }
 
 void CSightShadow::OnRender()
@@ -106,9 +108,14 @@ void CSightShadow::OnRender()
 			// the shadow is dark right behind the block and fades out with distance
 			const vec2 A = Eye + PrevDir * PrevStart;
 			const vec2 B = Eye + Dir * Start;
-			Graphics()->SetColor4(Dark, Dark, Clear, Clear);
-			const IGraphics::CFreeformItem Shadow(A, B, A + PrevDir * ShadowLength, B + Dir * ShadowLength);
+			const vec2 FadeA = A + PrevDir * (ShadowLength * 0.75f);
+			const vec2 FadeB = B + Dir * (ShadowLength * 0.75f);
+			Graphics()->SetColor4(Dark, Dark, Dark, Dark);
+			const IGraphics::CFreeformItem Shadow(A, B, FadeA, FadeB);
 			Graphics()->QuadsDrawFreeform(&Shadow, 1);
+			Graphics()->SetColor4(Dark, Dark, Clear, Clear);
+			const IGraphics::CFreeformItem Edge(FadeA, FadeB, A + PrevDir * ShadowLength, B + Dir * ShadowLength);
+			Graphics()->QuadsDrawFreeform(&Edge, 1);
 		}
 		PrevDir = Dir;
 		PrevStart = Start;
