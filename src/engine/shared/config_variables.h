@@ -227,7 +227,9 @@ MACRO_CONFIG_STR(ClDummy7SkinEyes, dummy7_skin_eyes, protocol7::MAX_SKIN_ARRAY_S
 // MACRO_CONFIG_STR(ClCensorUrl, cl_censor_url, 100, "https://info.ddnet.org/censor.json", CFGFLAG_CLIENT | CFGFLAG_SAVE, "URL used to download words to censor (must start with https://)")
 
 MACRO_CONFIG_INT(UiPage, ui_page, 6, 6, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface page")
-MACRO_CONFIG_INT(ClStretch, cl_stretch, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch 4:3")
+MACRO_CONFIG_INT(ClStretchAmount, cl_stretch_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Picture stretch (0 = off, 100 = as wide as a square screen)")
+MACRO_CONFIG_INT(ClNoParticles, cl_no_particles, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Do not create particles")
+MACRO_CONFIG_INT(ClLocalAutoFire, cl_local_auto_fire, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Pistol autofire on the own local server")
 MACRO_CONFIG_INT(ClSightShadow, cl_sight_shadow, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Darkness of the area hidden behind blocks")
 MACRO_CONFIG_INT(UiSettingsPage, ui_settings_page, 0, 0, 11, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface settings page")
 MACRO_CONFIG_INT(UiToolboxPage, ui_toolbox_page, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Toolbox page")

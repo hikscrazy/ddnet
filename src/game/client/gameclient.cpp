@@ -769,7 +769,8 @@ void CGameClient::UpdatePositions()
 
 void CGameClient::OnRender()
 {
-	Graphics()->m_ForcedAspect = g_Config.m_ClStretch ? 4.0f / 3.0f : 0.0f;
+	const float NativeAspect = (float)Graphics()->ScreenWidth() / (float)Graphics()->ScreenHeight();
+	Graphics()->m_ForcedAspect = g_Config.m_ClStretchAmount > 0 ? mix(NativeAspect, 1.0f, g_Config.m_ClStretchAmount / 100.0f) : 0.0f;
 	const ColorRGBA ClearColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClOverlayEntities ? g_Config.m_ClBackgroundEntitiesColor : g_Config.m_ClBackgroundColor));
 	Graphics()->Clear(ClearColor.r, ClearColor.g, ClearColor.b);
 

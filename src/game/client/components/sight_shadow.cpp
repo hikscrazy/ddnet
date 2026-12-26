@@ -14,9 +14,7 @@
 
 static constexpr float TILE = 32.0f;
 static constexpr int NUM_RAYS = 1440;
-// how deep the light reaches into a wall and how wide the soft edge is
-static constexpr float WALL_LIGHT = 20.0f;
-static constexpr float SOFT_EDGE = 14.0f;
+static constexpr float SOFT_EDGE = 6.0f;
 
 bool CSightShadow::IsActive() const
 {
@@ -27,8 +25,9 @@ bool CSightShadow::IsActive() const
 	return GameClient()->m_Snap.m_pLocalCharacter != nullptr;
 }
 
-float CSightShadow::CastRay(vec2 Eye, vec2 Dir, float MaxDistance) const
+float CSightShadow::CastRay(vec2 Eye, vec2 Dir, float MaxDistance, bool BehindWall) const
 {
+	bool InWall = false;
 	// walk over all tiles which the ray crosses
 	int x = (int)std::floor(Eye.x / TILE), y = (int)std::floor(Eye.y / TILE);
 	const int StepX = Dir.x > 0 ? 1 : -1, StepY = Dir.y > 0 ? 1 : -1;
@@ -53,8 +52,12 @@ float CSightShadow::CastRay(vec2 Eye, vec2 Dir, float MaxDistance) const
 		}
 		if(Distance >= MaxDistance)
 			return MaxDistance;
-		if(Collision()->CheckPoint((x + 0.5f) * TILE, (y + 0.5f) * TILE))
+		const bool Solid = Collision()->CheckPoint((x + 0.5f) * TILE, (y + 0.5f) * TILE);
+		if(Solid && !BehindWall)
 			return Distance;
+		if(InWall && !Solid)
+			return Distance;
+		InWall = InWall || Solid;
 	}
 }
 
@@ -66,7 +69,7 @@ bool CSightShadow::IsHidden(vec2 Pos) const
 	const float Length = distance(Eye, Pos);
 	if(Length < TILE)
 		return false;
-	return CastRay(Eye, (Pos - Eye) / Length, Length) < Length;
+	return CastRay(Eye, (Pos - Eye) / Length, Length, false) < Length;
 }
 
 void CSightShadow::OnRender()
@@ -91,12 +94,12 @@ void CSightShadow::OnRender()
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
 	vec2 PrevDir(1.0f, 0.0f);
-	float PrevStart = CastRay(Eye, PrevDir, Far) + WALL_LIGHT;
+	float PrevStart = CastRay(Eye, PrevDir, Far, true);
 	for(int i = 1; i <= NUM_RAYS; i++)
 	{
 		const float Angle = 2.0f * pi * i / NUM_RAYS;
 		const vec2 Dir(std::cos(Angle), std::sin(Angle));
-		const float Start = CastRay(Eye, Dir, Far) + WALL_LIGHT;
+		const float Start = CastRay(Eye, Dir, Far, true);
 		if(PrevStart < Far || Start < Far)
 		{
 			const vec2 A = Eye + PrevDir * PrevStart;

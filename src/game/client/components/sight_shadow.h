@@ -9,8 +9,9 @@
 class CSightShadow : public CComponent
 {
 	bool IsActive() const;
-	// distance from the eye along Dir to the first solid tile, or MaxDistance
-	float CastRay(vec2 Eye, vec2 Dir, float MaxDistance) const;
+	// distance from the eye along Dir to the first solid tile, or MaxDistance.
+	// With BehindWall it returns where the ray leaves that wall again.
+	float CastRay(vec2 Eye, vec2 Dir, float MaxDistance, bool BehindWall) const;
 
 public:
 	int Sizeof() const override { return sizeof(*this); }

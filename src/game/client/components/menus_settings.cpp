@@ -22,6 +22,76 @@ void CMenus::SetNeedSendInfo()
 		m_NeedSendinfo = true;
 }
 
+void CMenus::RenderSettingsClientMenu(CUIRect MainView)
+{
+	static int s_Page = 0;
+	static CButtonContainer s_aPageButtons[4];
+	const char *apPages[4] = {"Визуалы", "Настройки", "Оптимизация", "Авторы"};
+
+	CUIRect Bar, Button, Option;
+	MainView.HSplitTop(28.0f, &Bar, &MainView);
+	const float Width = Bar.w / 4.0f;
+	for(int i = 0; i < 4; i++)
+	{
+		Bar.VSplitLeft(Width, &Button, &Bar);
+		Button.VMargin(3.0f, &Button);
+		if(DoButton_Menu(&s_aPageButtons[i], apPages[i], s_Page == i, &Button))
+			s_Page = i;
+	}
+	MainView.HSplitTop(20.0f, nullptr, &MainView);
+
+	const auto &&NextRow = [&]() {
+		MainView.HSplitTop(24.0f, &Option, &MainView);
+		MainView.HSplitTop(8.0f, nullptr, &MainView);
+	};
+
+	if(s_Page == 0)
+	{
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
+	}
+	else if(s_Page == 1)
+	{
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClStretchAmount, &g_Config.m_ClStretchAmount, &Option, "Растяг", 0, 100, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_DELAYUPDATE);
+
+		// presets
+		NextRow();
+		static CButtonContainer s_aPresetButtons[3];
+		const char *apPresets[3] = {"Выкл", "4:3", "5:4"};
+		const float aAspects[3] = {0.0f, 4.0f / 3.0f, 5.0f / 4.0f};
+		const float NativeAspect = (float)Graphics()->ScreenWidth() / (float)Graphics()->ScreenHeight();
+		CUIRect Presets = Option;
+		for(int i = 0; i < 3; i++)
+		{
+			Presets.VSplitLeft(Option.w / 3.0f, &Button, &Presets);
+			Button.VMargin(3.0f, &Button);
+			if(DoButton_Menu(&s_aPresetButtons[i], apPresets[i], 0, &Button))
+			{
+				int Amount = 0;
+				if(i > 0 && NativeAspect > aAspects[i])
+					Amount = round_to_int((NativeAspect - aAspects[i]) / (NativeAspect - 1.0f) * 100.0f);
+				g_Config.m_ClStretchAmount = Amount;
+			}
+		}
+
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (свой сервер)", g_Config.m_ClLocalAutoFire, &Option))
+			g_Config.m_ClLocalAutoFire ^= 1;
+	}
+	else if(s_Page == 2)
+	{
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClNoParticles, "Убрать частицы", g_Config.m_ClNoParticles, &Option))
+			g_Config.m_ClNoParticles ^= 1;
+	}
+	else
+	{
+		NextRow();
+		Ui()->DoLabel(&Option, "клиент от: enterly1209-tg (enterSON1209-ddnet)", 16.0f, TEXTALIGN_MC);
+	}
+}
+
 void CMenus::RenderSettings(CUIRect MainView)
 {
 	// render background
@@ -52,7 +122,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("DDNet"),
 		Localize("Assets"),
 		Localize("Credits"),
- "hikscrazy"};
+ "MENU"};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
 
 	for(int i = 0; i < SETTINGS_LENGTH; i++)
@@ -123,16 +193,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	}
 	else if(g_Config.m_UiSettingsPage == SETTINGS_HIKSCRAZY)
 	{
-		CUIRect Title, Option;
-		MainView.HSplitTop(50.0f, &Title, &MainView);
-		Ui()->DoLabel(&Title, "GRIEF 97x2", 30.0f, TEXTALIGN_MC);
-		MainView.HSplitTop(20.0f, nullptr, &MainView);
-		MainView.HSplitTop(30.0f, &Option, &MainView);
-		if(DoButton_CheckBox(&g_Config.m_ClStretch, "Растяг 4:3", g_Config.m_ClStretch, &Option))
-			g_Config.m_ClStretch ^= 1;
-		MainView.HSplitTop(10.0f, nullptr, &MainView);
-		MainView.HSplitTop(30.0f, &Option, &MainView);
-		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
+		RenderSettingsClientMenu(MainView);
 	}
 	else
 	{
