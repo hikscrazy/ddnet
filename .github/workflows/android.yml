@@ -21,6 +21,38 @@ jobs:
         rustup target add aarch64-linux-android
         scripts/android/download_android_sdk.sh /home/runner
 
+    - name: My changes
+      run: |
+        python3 - <<'PY'
+        def patch(path, old, new):
+            s = open(path, encoding="utf-8").read()
+            assert s.count(old) == 1, "not found: " + old
+            open(path, "w", encoding="utf-8").write(s.replace(old, new))
+        h = "src/game/client/components/menus.h"
+        c = "src/game/client/components/menus_settings.cpp"
+        v = "src/engine/shared/config_variables.h"
+        patch(h, "SETTINGS_CREDITS,", "SETTINGS_CREDITS,\n SETTINGS_HIKSCRAZY,")
+        patch(c, 'Localize("Credits")};', 'Localize("Credits"),\n "hikscrazy"};')
+        patch(c, "else\n\t{\n\t\tdbg_assert_failed(\"ui_settings_page invalid\");",
+            "else if(g_Config.m_UiSettingsPage == SETTINGS_HIKSCRAZY)\n\t{\n"
+            "\t\tCUIRect Title, Option;\n"
+            "\t\tMainView.HSplitTop(50.0f, &Title, &MainView);\n"
+            "\t\tUi()->DoLabel(&Title, \"GRIEF 97x2\", 30.0f, TEXTALIGN_MC);\n"
+            "\t\tMainView.HSplitTop(20.0f, nullptr, &MainView);\n"
+            "\t\tMainView.HSplitTop(30.0f, &Option, &MainView);\n"
+            "\t\tif(DoButton_CheckBox(&g_Config.m_ClStretch, \"Растяг 4:3\", g_Config.m_ClStretch, &Option))\n"
+            "\t\t\tg_Config.m_ClStretch ^= 1;\n"
+            "\t}\n\telse\n\t{\n\t\tdbg_assert_failed(\"ui_settings_page invalid\");")
+        patch(v, "ui_settings_page, 0, 0, 10,", "ui_settings_page, 0, 0, 11,")
+        patch(v, "MACRO_CONFIG_INT(UiSettingsPage,",
+            'MACRO_CONFIG_INT(ClStretch, cl_stretch, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretch 4:3")\nMACRO_CONFIG_INT(UiSettingsPage,')
+        patch("src/engine/graphics.h",
+            "float ScreenAspect() const { return (float)ScreenWidth() / (float)ScreenHeight(); }",
+            "float m_ForcedAspect = 0.0f;\n\tfloat ScreenAspect() const { return m_ForcedAspect > 0.0f ? m_ForcedAspect : (float)ScreenWidth() / (float)ScreenHeight(); }")
+        patch("src/game/client/gameclient.cpp", "void CGameClient::OnRender()\n{\n",
+            "void CGameClient::OnRender()\n{\n\tGraphics()->m_ForcedAspect = g_Config.m_ClStretch ? 4.0f / 3.0f : 0.0f;\n")
+        PY
+
     - name: Build APK
       env:
         TW_KEY_NAME: /home/runner/my.jks
