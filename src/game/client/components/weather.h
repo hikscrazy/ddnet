@@ -4,6 +4,7 @@
 #include <base/color.h>
 #include <base/vmath.h>
 
+#include <engine/graphics.h>
 #include <engine/sound.h>
 
 #include <game/client/component.h>
@@ -15,6 +16,12 @@ class CWeather : public CComponent
 {
 	int m_RainSample = -1;
 	int m_ThunderSample = -1;
+	int m_SplashSample = -1;
+	float m_Snow = 0.0f; // like m_Intensity
+	float m_SnowFall = 0.0f;
+	float m_PuddleLevel = 0.0f;
+	int m_LastPuddleX = -1;
+	int m_LastPuddleY = -1;
 	ISound::CVoiceHandle m_RainVoice;
 	bool m_RainPlaying = false;
 
@@ -36,6 +43,10 @@ class CWeather : public CComponent
 	void AddSegments(vec2 From, vec2 To, float Width, int Depth);
 	void DrawLine(vec2 From, vec2 To, float Width);
 	void UpdateSound();
+	bool HasPuddle(int TileX, int TileY) const;
+	void RenderPuddles(const CScreenRect &World);
+	void RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta);
+	void RenderSun(const CScreenRect &World);
 	ColorRGBA BoltColor(float Alpha) const;
 
 public:

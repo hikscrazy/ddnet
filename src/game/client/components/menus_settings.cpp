@@ -54,6 +54,9 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
+			g_Config.m_ClChatBubbles ^= 1;
 	}
 	else if(s_Page == 1)
 	{
@@ -115,29 +118,60 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 				*pValue ^= 1;
 		};
 
-		Row();
-		static CButtonContainer s_aRainButtons[4];
-		const char *apModes[4] = {"Без дождя", "Тихий", "Обычный", "Ливень"};
-		CUIRect Modes = Option;
-		for(int i = 0; i < 4; i++)
-		{
-			Modes.VSplitLeft(Option.w / 4.0f, &Button, &Modes);
-			Button.VMargin(3.0f, &Button);
-			if(DoButton_Menu(&s_aRainButtons[i], apModes[i], g_Config.m_ClRainMode == i, &Button))
+		static int s_Weather = 0;
+		static CButtonContainer s_aWeatherButtons[4];
+		const char *apWeather[4] = {"Дождь", "Снег", "Солнце", "Молния"};
+		const auto &&Choice = [&](CButtonContainer *pButtons, const char **ppNames, int *pValue) {
+			Row();
+			int Chosen = -1;
+			CUIRect Rest = Option;
+			for(int i = 0; i < 4; i++)
 			{
-				g_Config.m_ClRainMode = i;
-				g_Config.m_ClRainAuto = 0;
+				Rest.VSplitLeft(Option.w / 4.0f, &Button, &Rest);
+				Button.VMargin(3.0f, &Button);
+				if(DoButton_Menu(&pButtons[i], ppNames[i], *pValue == i, &Button))
+					Chosen = *pValue = i;
 			}
+			return Chosen;
+		};
+		Choice(s_aWeatherButtons, apWeather, &s_Weather);
+		MainView.HSplitTop(8.0f, nullptr, &MainView);
+
+		if(s_Weather == 0)
+		{
+			static CButtonContainer s_aRainButtons[4];
+			const char *apModes[4] = {"Без дождя", "Тихий", "Обычный", "Ливень"};
+			if(Choice(s_aRainButtons, apModes, &g_Config.m_ClRainMode) >= 0)
+				g_Config.m_ClRainAuto = 0;
+			CheckBox(&g_Config.m_ClRainAuto, "Дождь сам включается и выключается");
+			Slider(&g_Config.m_ClRainAngle, "Наклон дождя и снега", -45, 45);
+			Slider(&g_Config.m_ClRainVolume, "Громкость дождя", 0, 100);
+			CheckBox(&g_Config.m_ClPuddles, "Лужи");
+			CheckBox(&g_Config.m_ClRainLightning, "Случайные молнии во время дождя");
 		}
-		CheckBox(&g_Config.m_ClRainAuto, "Дождь сам включается и выключается");
-		Slider(&g_Config.m_ClRainAngle, "Наклон дождя", -45, 45);
-		Slider(&g_Config.m_ClRainVolume, "Громкость дождя", 0, 100);
-		CheckBox(&g_Config.m_ClRainLightning, "Случайные молнии во время дождя");
-		CheckBox(&g_Config.m_ClFreezeLightning, "Молния при заморозке");
-		Slider(&g_Config.m_ClLightningStrength, "Сила молнии", 1, 10);
-		Slider(&g_Config.m_ClLightningHue, "Цвет молнии", 0, 360);
-		Slider(&g_Config.m_ClLightningBrightness, "Яркость", 0, 100);
-		Slider(&g_Config.m_ClLightningFlash, "Вспышка", 0, 100);
+		else if(s_Weather == 1)
+		{
+			static CButtonContainer s_aSnowButtons[4];
+			const char *apModes[4] = {"Без снега", "Тихий", "Обычный", "Метель"};
+			Choice(s_aSnowButtons, apModes, &g_Config.m_ClSnowMode);
+			Slider(&g_Config.m_ClRainAngle, "Наклон дождя и снега", -45, 45);
+		}
+		else if(s_Weather == 2)
+		{
+			Slider(&g_Config.m_ClSunBrightness, "Яркость солнца (0 = выкл)", 0, 100);
+			Slider(&g_Config.m_ClSunAngle, "Направление лучей", -60, 60);
+			Slider(&g_Config.m_ClSunRays, "Количество лучей", 1, 10);
+			Slider(&g_Config.m_ClSunHue, "Цвет", 0, 360);
+			Slider(&g_Config.m_ClSunReflect, "Отсветы", 0, 100);
+		}
+		else
+		{
+			CheckBox(&g_Config.m_ClFreezeLightning, "Молния при заморозке");
+			Slider(&g_Config.m_ClLightningStrength, "Сила молнии", 1, 10);
+			Slider(&g_Config.m_ClLightningHue, "Цвет молнии", 0, 360);
+			Slider(&g_Config.m_ClLightningBrightness, "Яркость", 0, 100);
+			Slider(&g_Config.m_ClLightningFlash, "Вспышка", 0, 100);
+		}
 	}
 	else if(s_Page == 5)
 	{

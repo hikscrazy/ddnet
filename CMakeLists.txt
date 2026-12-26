@@ -1313,6 +1313,7 @@ set(EXPECTED_DATA
   audio/vo_teefault_spawn-06.wv
   audio/vo_teefault_spawn-07.wv
   audio/weather_rain.opus
+  audio/weather_splash.opus
   audio/weather_thunder.opus
   audio/wp_flump_explo-01.wv
   audio/wp_flump_explo-02.wv

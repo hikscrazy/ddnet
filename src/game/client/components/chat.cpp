@@ -1174,13 +1174,15 @@ void CChat::OnPrepareLines(float y)
 
 void CChat::HandleTouch(float Width, float InputTop)
 {
-	const float ButtonWidth = 40.0f, ButtonHeight = 18.0f;
+	const float ButtonWidth = 54.0f, ButtonHeight = 26.0f;
 	const auto &&DrawButton = [&](const CUIRect &Rect, const char *pLabel) {
 		Rect.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.75f), IGraphics::CORNER_ALL, 4.0f);
-		TextRender()->Text(Rect.x + (Rect.w - TextRender()->TextWidth(10.0f, pLabel)) / 2.0f, Rect.y + 3.0f, 10.0f, pLabel);
+		TextRender()->Text(Rect.x + (Rect.w - TextRender()->TextWidth(13.0f, pLabel)) / 2.0f, Rect.y + 5.0f, 13.0f, pLabel);
 	};
 
-	const CUIRect TabButton = {Width - ButtonWidth - 4.0f, InputTop, ButtonWidth, ButtonHeight};
+	// all buttons sit in the bottom right corner
+	const float ButtonTop = std::min(InputTop, 300.0f - ButtonHeight - 2.0f);
+	const CUIRect TabButton = {Width - ButtonWidth - 4.0f, ButtonTop, ButtonWidth, ButtonHeight};
 	DrawButton(TabButton, "tab");
 
 	// buttons of the selected message
@@ -1192,8 +1194,8 @@ void CChat::HandleTouch(float Width, float InputTop)
 			continue;
 		const CUIRect &Rect = m_aShownLines[i].m_Rect;
 		Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.2f), IGraphics::CORNER_ALL, 3.0f);
-		ReplyButton = {Rect.x + Rect.w + 4.0f, Rect.y, ButtonWidth, ButtonHeight};
-		CopyButton = {ReplyButton.x + ButtonWidth + 4.0f, Rect.y, ButtonWidth, ButtonHeight};
+		CopyButton = {TabButton.x - ButtonWidth - 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
+		ReplyButton = {CopyButton.x - ButtonWidth - 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
 		DrawButton(ReplyButton, "reply");
 		DrawButton(CopyButton, "copy");
 	}
@@ -1272,6 +1274,34 @@ void CChat::HandleTouch(float Width, float InputTop)
 	{
 		if(m_aShownLines[i].m_Rect.Inside(m_TouchLast))
 			m_SelectedLine = m_aShownLines[i].m_Index;
+	}
+}
+
+void CChat::RenderBubbles()
+{
+	if(!g_Config.m_ClChatBubbles || !g_Config.m_ClShowChat)
+		return;
+	const float FontSize = 18.0f, MaxWidth = 260.0f;
+	const int64_t Now = time();
+	bool aShown[MAX_CLIENTS] = {false};
+	// newest messages first, one per player
+	for(int i = 0; i < MAX_LINES; i++)
+	{
+		const CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
+		if(!Line.m_Initialized || Now > Line.m_Time + 6 * time_freq())
+			break;
+		const int Id = Line.m_ClientId;
+		if(Id < 0 || Id >= MAX_CLIENTS || aShown[Id] || Line.m_Whisper || !GameClient()->m_Snap.m_aCharacters[Id].m_Active)
+			continue;
+		aShown[Id] = true;
+		const vec2 Pos = GameClient()->m_aClients[Id].m_RenderPos;
+		const bool Mine = Id == GameClient()->m_aLocalIds[0] || Id == GameClient()->m_aLocalIds[1];
+		if(!Mine && GameClient()->m_SightShadow.IsHidden(Pos))
+			continue;
+		const STextBoundingBox Box = TextRender()->TextBoundingBox(FontSize, Line.m_aText, -1, MaxWidth);
+		const CUIRect Bubble = {Pos.x - Box.m_W / 2.0f - 8.0f, Pos.y - 90.0f - Box.m_H, Box.m_W + 16.0f, Box.m_H + 8.0f};
+		Bubble.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 8.0f);
+		TextRender()->Text(Bubble.x + 8.0f, Bubble.y + 4.0f, FontSize, Line.m_aText, MaxWidth);
 	}
 }
 

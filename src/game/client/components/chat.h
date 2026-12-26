@@ -86,6 +86,12 @@ class CChat : public CComponent
 	float m_ScrollAnchor = 0.0f;
 	void HandleTouch(float Width, float InputTop);
 
+public:
+	// draws the newest messages above the players, needs world coordinates
+	void RenderBubbles();
+
+private:
+
 	enum
 	{
 		// client IDs for special messages

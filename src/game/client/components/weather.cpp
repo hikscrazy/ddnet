@@ -36,6 +36,7 @@ void CWeather::OnInit()
 {
 	m_RainSample = Sound()->LoadOpus("audio/weather_rain.opus");
 	m_ThunderSample = Sound()->LoadOpus("audio/weather_thunder.opus");
+	m_SplashSample = Sound()->LoadOpus("audio/weather_splash.opus");
 }
 
 void CWeather::OnReset()
@@ -44,6 +45,8 @@ void CWeather::OnReset()
 	m_vBolt.clear();
 	m_vBoltWidth.clear();
 	m_Wetness = 0.0f;
+	m_PuddleLevel = 0.0f;
+	m_LastPuddleX = m_LastPuddleY = -1;
 	m_WasFrozen = false;
 	m_FrozenClientId = -1;
 }
@@ -135,6 +138,150 @@ void CWeather::DrawLine(vec2 From, vec2 To, float Width)
 	Graphics()->QuadsDrawFreeform(&Item, 1);
 }
 
+bool CWeather::HasPuddle(int TileX, int TileY) const
+{
+	// some places of the ground under the open sky collect water
+	if(Hash(TileX * 7919 + TileY * 104729) > 0.3f)
+		return false;
+	const vec2 Ground(TileX * 32.0f + 16.0f, TileY * 32.0f + 16.0f);
+	return Collision()->CheckPoint(Ground.x, Ground.y) && !Collision()->CheckPoint(Ground.x, Ground.y - 32.0f) &&
+	       UnderOpenSky(Ground - vec2(0.0f, 20.0f), vec2(0.0f, 1.0f));
+}
+
+void CWeather::RenderPuddles(const CScreenRect &World)
+{
+	if(m_PuddleLevel < 0.1f)
+		return;
+	for(int y = (int)(World.m_TopLeft.y / 32.0f); y * 32.0f < World.m_BottomRight.y; y++)
+	{
+		for(int x = (int)(World.m_TopLeft.x / 32.0f); x * 32.0f < World.m_BottomRight.x; x++)
+		{
+			if(!HasPuddle(x, y))
+				continue;
+			const float Half = 8.0f + 8.0f * m_PuddleLevel;
+			const float Middle = x * 32.0f + 16.0f, Top = y * 32.0f;
+			Graphics()->SetColor(0.35f, 0.6f, 0.95f, 0.75f * m_PuddleLevel);
+			const IGraphics::CFreeformItem Water(Middle - Half + 5.0f, Top - 3.0f, Middle + Half - 5.0f, Top - 3.0f, Middle - Half, Top + 3.0f, Middle + Half, Top + 3.0f);
+			Graphics()->QuadsDrawFreeform(&Water, 1);
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.5f * m_PuddleLevel);
+			DrawLine(vec2(Middle - Half * 0.5f, Top - 1.5f), vec2(Middle + Half * 0.1f, Top - 1.5f), 1.2f);
+		}
+	}
+}
+
+void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
+{
+	const float Step = Delta * 0.35f;
+	m_Snow += std::clamp((float)g_Config.m_ClSnowMode - m_Snow, -Step, Step);
+	if(m_Snow <= 0.01f)
+		return;
+	m_SnowFall = std::fmod(m_SnowFall + Delta * (60.0f + 45.0f * m_Snow), 1000000.0f);
+	const float Width = World.m_BottomRight.x - World.m_TopLeft.x + 200.0f;
+	const float Height = World.m_BottomRight.y - World.m_TopLeft.y + 200.0f;
+	const vec2 Start = World.m_TopLeft - vec2(100.0f, 100.0f);
+	const float Now = Client()->LocalTime();
+	for(int i = 0; i < (int)(m_Snow * m_Snow * 55.0f + m_Snow * 60.0f); i++)
+	{
+		const float Fall = m_SnowFall * (0.7f + 0.6f * Hash(i * 5 + 2));
+		const float Sway = std::sin(Now * (0.8f + Hash(i * 5 + 3)) + i) * 14.0f;
+		const vec2 Pos(
+			Start.x + Wrap(Hash(i * 5) * 4000.0f + Fall * FallDir.x / FallDir.y - Start.x, Width) + Sway,
+			Start.y + Wrap(Hash(i * 5 + 1) * 4000.0f + Fall - Start.y, Height));
+		if(Collision()->CheckPoint(Pos.x, Pos.y) || !UnderOpenSky(Pos, FallDir))
+			continue;
+		const float Size = 1.5f + 3.0f * Hash(i * 5 + 4);
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.55f + 0.4f * Hash(i));
+		const IGraphics::CFreeformItem Flake(Pos.x, Pos.y - Size, Pos.x + Size, Pos.y, Pos.x - Size, Pos.y, Pos.x, Pos.y + Size);
+		Graphics()->QuadsDrawFreeform(&Flake, 1);
+	}
+}
+
+void CWeather::RenderSun(const CScreenRect &World)
+{
+	// clouds take away the sun while it rains or snows
+	const float Strength = g_Config.m_ClSunBrightness / 100.0f * (1.0f - 0.8f * std::min(std::max(m_Intensity, m_Snow) / 3.0f, 1.0f));
+	if(Strength <= 0.01f)
+		return;
+	const float Angle = g_Config.m_ClSunAngle * pi / 180.0f;
+	const vec2 Dir(std::sin(Angle), std::cos(Angle));
+	const vec2 Side(Dir.y, -Dir.x);
+	const float Reflect = g_Config.m_ClSunReflect / 100.0f;
+	const float Now = Client()->LocalTime();
+	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClSunHue / 360.0f, 1.0f, 0.72f));
+
+	Graphics()->TextureClear();
+	Graphics()->BlendAdditive();
+	Graphics()->QuadsBegin();
+
+	// beams from the sky, fixed in the world
+	const float Spacing = 520.0f / g_Config.m_ClSunRays;
+	const float Height = World.m_BottomRight.y - World.m_TopLeft.y;
+	const float Shift = Dir.x / Dir.y * Height;
+	const int First = (int)std::floor((World.m_TopLeft.x - std::max(Shift, 0.0f) - 100.0f) / Spacing);
+	const int Last = (int)std::ceil((World.m_BottomRight.x - std::min(Shift, 0.0f) + 100.0f) / Spacing);
+	for(int i = First; i <= Last; i++)
+	{
+		const vec2 Top((i + 0.7f * Hash(i + 777)) * Spacing, World.m_TopLeft.y - 20.0f);
+		if(!UnderOpenSky(Top, Dir))
+			continue;
+		float Length = 0.0f;
+		bool Hit = false;
+		while(Length < Height * 1.6f && !Hit)
+		{
+			Length += 8.0f;
+			const vec2 Point = Top + Dir * Length;
+			Hit = Collision()->CheckPoint(Point.x, Point.y);
+		}
+		const vec2 End = Top + Dir * Length;
+		const float Pulse = 0.75f + 0.25f * std::sin(Now * (0.4f + Hash(i)) + i);
+		const float BeamWidth = 14.0f + 30.0f * Hash(i + 31);
+		Graphics()->SetColor4(Color.WithAlpha(0.2f * Strength * Pulse), Color.WithAlpha(0.2f * Strength * Pulse), Color.WithAlpha(0.06f * Strength * Pulse), Color.WithAlpha(0.06f * Strength * Pulse));
+		const IGraphics::CFreeformItem Beam(Top - Side * BeamWidth * 0.5f, Top + Side * BeamWidth * 0.5f, End - Side * BeamWidth, End + Side * BeamWidth);
+		Graphics()->QuadsDrawFreeform(&Beam, 1);
+		// the light bounces off the surface
+		if(Hit && Reflect > 0.0f)
+		{
+			const vec2 Back = End + vec2(Dir.x, -Dir.y) * (40.0f + 90.0f * Reflect);
+			Graphics()->SetColor4(Color.WithAlpha(0.35f * Strength * Reflect), Color.WithAlpha(0.35f * Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
+			const IGraphics::CFreeformItem Bounce(End - vec2(6.0f, 0.0f), End + vec2(6.0f, 0.0f), Back - vec2(16.0f, 0.0f), Back + vec2(16.0f, 0.0f));
+			Graphics()->QuadsDrawFreeform(&Bounce, 1);
+		}
+	}
+
+	// shining edges of all surfaces which the sun reaches
+	for(int y = (int)(World.m_TopLeft.y / 32.0f); y * 32.0f < World.m_BottomRight.y; y++)
+	{
+		for(int x = (int)(World.m_TopLeft.x / 32.0f); x * 32.0f < World.m_BottomRight.x; x++)
+		{
+			const float Left = x * 32.0f, Top = y * 32.0f;
+			if(!Collision()->CheckPoint(Left + 16.0f, Top + 16.0f) || Collision()->CheckPoint(Left + 16.0f, Top - 16.0f) || !UnderOpenSky(vec2(Left + 16.0f, Top - 3.0f), Dir))
+				continue;
+			const float Glint = 0.6f + 0.4f * std::sin(Now * 1.7f + Hash(x * 31 + y) * 20.0f);
+			Graphics()->SetColor(Color.WithAlpha(0.8f * Strength * Reflect * Glint));
+			DrawLine(vec2(Left, Top + 1.5f), vec2(Left + 32.0f, Top + 1.5f), 3.0f);
+		}
+	}
+
+	// flare on the side of the own tee which faces the sun
+	const vec2 Tee = GameClient()->m_LocalCharacterPos;
+	if(GameClient()->m_Snap.m_pLocalCharacter && Reflect > 0.0f && UnderOpenSky(Tee - Dir * 18.0f, Dir))
+	{
+		const vec2 Spot = Tee - Dir * 17.0f;
+		for(int i = 0; i < 8; i++)
+		{
+			const float a = i * pi / 4.0f + Now * 0.3f;
+			const float Length = (i % 2 == 0 ? 34.0f : 18.0f) * (0.85f + 0.15f * std::sin(Now * 3.0f + i));
+			const vec2 Ray(std::cos(a), std::sin(a));
+			const vec2 Edge(-Ray.y * 2.5f, Ray.x * 2.5f);
+			Graphics()->SetColor4(Color.WithAlpha(Strength * Reflect), Color.WithAlpha(Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
+			const IGraphics::CFreeformItem Flare(Spot - Edge, Spot + Edge, Spot + Ray * Length, Spot + Ray * Length);
+			Graphics()->QuadsDrawFreeform(&Flare, 1);
+		}
+	}
+	Graphics()->QuadsEnd();
+	Graphics()->BlendNormal();
+}
+
 void CWeather::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -175,8 +322,34 @@ void CWeather::OnRender()
 	const bool InRain = HasTee && m_Intensity > 0.2f && UnderOpenSky(Tee, FallDir);
 	m_Wetness = std::clamp(m_Wetness + (InRain ? Delta * 0.4f * m_Intensity : -Delta / 5.0f), 0.0f, 1.0f);
 
+	RenderSun(World);
+
+	// puddles fill up while it rains and dry slowly afterwards
+	m_PuddleLevel = std::clamp(m_PuddleLevel + (m_Intensity > 0.3f ? Delta * m_Intensity / 40.0f : -Delta / 45.0f), 0.0f, 1.0f);
+	if(HasTee && m_PuddleLevel >= 0.1f && g_Config.m_ClPuddles)
+	{
+		const int TileX = (int)std::floor(Tee.x / 32.0f);
+		const int TileY = (int)std::floor((Tee.y + 18.0f) / 32.0f);
+		if(HasPuddle(TileX, TileY))
+		{
+			m_Wetness = 1.0f;
+			// splash once when stepping into the puddle
+			if((TileX != m_LastPuddleX || TileY != m_LastPuddleY) && g_Config.m_SndEnable && m_SplashSample >= 0)
+				Sound()->Play(CSounds::CHN_GLOBAL, m_SplashSample, 0, 0.7f);
+			m_LastPuddleX = TileX;
+			m_LastPuddleY = TileY;
+		}
+		else
+		{
+			m_LastPuddleX = m_LastPuddleY = -1;
+		}
+	}
+
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
+	if(g_Config.m_ClPuddles)
+		RenderPuddles(World);
+	RenderSnow(World, FallDir, Delta);
 
 	if(m_Intensity > 0.01f)
 	{
