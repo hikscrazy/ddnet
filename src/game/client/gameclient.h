@@ -149,6 +149,11 @@ enum class EClientIdFormat
 	INDENT_FORCE, // for rendering settings preview
 };
 
+// Players of this client are recognized by the highest byte of their feet color, which is not used for the color itself.
+constexpr unsigned CLIENT_MARK = 0x48000000u;
+constexpr unsigned MarkColor(unsigned Color) { return (Color & 0x00ffffffu) | CLIENT_MARK; }
+constexpr bool HasClientMark(int Color) { return (static_cast<unsigned>(Color) & 0xff000000u) == CLIENT_MARK; }
+
 class CGameClient : public IGameClient
 {
 public:

@@ -972,7 +972,7 @@ void CChat::OnPrepareLines(float y)
 	float TextBegin = Begin + RealMsgPaddingX / 2.0f;
 	int OffsetType = IsScoreBoardOpen ? 1 : 0;
 
-	for(int i = 0; i < MAX_LINES; i++)
+	for(int i = m_ChatScroll; i < MAX_LINES; i++)
 	{
 		CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
 		if(!Line.m_Initialized)
@@ -1172,35 +1172,70 @@ void CChat::OnPrepareLines(float y)
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
-void CChat::RenderQuickButtons(float Width, float Top)
+void CChat::HandleTouch(float Width, float InputTop)
 {
-	const char *apLabels[3] = {"tab", "reply", "copy"};
 	const float ButtonWidth = 40.0f, ButtonHeight = 18.0f;
-	CUIRect aButtons[3];
-	for(int i = 0; i < 3; i++)
+	const auto &&DrawButton = [&](const CUIRect &Rect, const char *pLabel) {
+		Rect.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.75f), IGraphics::CORNER_ALL, 4.0f);
+		TextRender()->Text(Rect.x + (Rect.w - TextRender()->TextWidth(10.0f, pLabel)) / 2.0f, Rect.y + 3.0f, 10.0f, pLabel);
+	};
+
+	const CUIRect TabButton = {Width - ButtonWidth - 4.0f, InputTop, ButtonWidth, ButtonHeight};
+	DrawButton(TabButton, "tab");
+
+	// buttons of the selected message
+	CUIRect ReplyButton = {0.0f, 0.0f, 0.0f, 0.0f};
+	CUIRect CopyButton = {0.0f, 0.0f, 0.0f, 0.0f};
+	for(int i = 0; i < m_NumShownLines; i++)
 	{
-		aButtons[i] = {Width - (3 - i) * (ButtonWidth + 4.0f), Top, ButtonWidth, ButtonHeight};
-		aButtons[i].Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 4.0f);
-		const float TextWidth = TextRender()->TextWidth(10.0f, apLabels[i]);
-		TextRender()->Text(aButtons[i].x + (ButtonWidth - TextWidth) / 2.0f, Top + 3.0f, 10.0f, apLabels[i]);
+		if(m_aShownLines[i].m_Index != m_SelectedLine)
+			continue;
+		const CUIRect &Rect = m_aShownLines[i].m_Rect;
+		Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.2f), IGraphics::CORNER_ALL, 3.0f);
+		ReplyButton = {Rect.x + Rect.w + 4.0f, Rect.y, ButtonWidth, ButtonHeight};
+		CopyButton = {ReplyButton.x + ButtonWidth + 4.0f, Rect.y, ButtonWidth, ButtonHeight};
+		DrawButton(ReplyButton, "reply");
+		DrawButton(CopyButton, "copy");
 	}
 
-	// react once when a finger goes down on a button
 	const bool Touching = !Input()->TouchFingerStates().empty();
-	int Pressed = -1;
-	if(Touching && !m_QuickButtonTouching)
+	if(Touching)
 	{
-		const vec2 Finger = Input()->TouchFingerStates().back().m_Position;
+		const vec2 Finger = Input()->TouchFingerStates().front().m_Position;
 		const vec2 Point(Finger.x * Width, Finger.y * 300.0f);
-		for(int i = 0; i < 3; i++)
+		if(!m_Touching)
 		{
-			if(aButtons[i].Inside(Point))
-				Pressed = i;
+			m_TouchStart = Point;
+			m_ScrollAnchor = Point.y;
+			m_Dragging = false;
 		}
+		m_TouchLast = Point;
+		if(absolute(Point.y - m_TouchStart.y) > 6.0f)
+			m_Dragging = true;
+		// dragging down shows older messages
+		while(m_Dragging && Point.y - m_ScrollAnchor > 12.0f)
+		{
+			m_ChatScroll++;
+			m_ScrollAnchor += 12.0f;
+		}
+		while(m_Dragging && m_ScrollAnchor - Point.y > 12.0f)
+		{
+			m_ChatScroll--;
+			m_ScrollAnchor -= 12.0f;
+		}
+		int NumLines = 0;
+		while(NumLines < MAX_LINES && m_aLines[((m_CurrentLine - NumLines) + MAX_LINES) % MAX_LINES].m_Initialized)
+			NumLines++;
+		m_ChatScroll = std::clamp(m_ChatScroll, 0, std::max(NumLines - 1, 0));
 	}
-	m_QuickButtonTouching = Touching;
 
-	if(Pressed == 0)
+	// a tap is handled when the finger is lifted
+	const bool Tapped = !Touching && m_Touching && !m_Dragging;
+	m_Touching = Touching;
+	if(!Tapped)
+		return;
+
+	if(TabButton.Inside(m_TouchLast))
 	{
 		// same as the tab key: completes the name
 		IInput::CEvent Event = {};
@@ -1209,29 +1244,34 @@ void CChat::RenderQuickButtons(float Width, float Top)
 		OnInput(Event);
 		return;
 	}
-	if(Pressed < 0)
-		return;
 
-	// newest message of another player
-	for(int i = 0; i < MAX_LINES; i++)
+	const bool Reply = ReplyButton.Inside(m_TouchLast);
+	if((Reply || CopyButton.Inside(m_TouchLast)) && m_SelectedLine >= 0)
 	{
-		const CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
-		if(!Line.m_Initialized || Line.m_ClientId < 0 ||
-			Line.m_ClientId == GameClient()->m_aLocalIds[0] || Line.m_ClientId == GameClient()->m_aLocalIds[1])
-			continue;
-		const char *pName = GameClient()->m_aClients[Line.m_ClientId].m_aName;
+		const CLine &Line = m_aLines[m_SelectedLine];
 		char aBuf[MAX_CHAT_LENGTH + 80];
-		if(Pressed == 1)
+		if(Reply)
 		{
-			str_format(aBuf, sizeof(aBuf), "%s: ", pName);
+			str_format(aBuf, sizeof(aBuf), "%s: ", Line.m_ClientId >= 0 ? GameClient()->m_aClients[Line.m_ClientId].m_aName : "");
 			m_Input.Set(aBuf);
 		}
 		else
 		{
-			str_format(aBuf, sizeof(aBuf), "%s: %s", pName, Line.m_aText);
+			if(Line.m_ClientId >= 0)
+				str_format(aBuf, sizeof(aBuf), "%s: %s", GameClient()->m_aClients[Line.m_ClientId].m_aName, Line.m_aText);
+			else
+				str_copy(aBuf, Line.m_aText);
 			Input()->SetClipboardText(aBuf);
 		}
-		break;
+		m_SelectedLine = -1;
+		return;
+	}
+
+	m_SelectedLine = -1;
+	for(int i = 0; i < m_NumShownLines; i++)
+	{
+		if(m_aShownLines[i].m_Rect.Inside(m_TouchLast))
+			m_SelectedLine = m_aShownLines[i].m_Index;
 	}
 }
 
@@ -1262,10 +1302,17 @@ void CChat::OnRender()
 	float x = 5.0f;
 	float y = 300.0f - 20.0f * FontSize() / 6.0f;
 	float ScaledFontSize = FontSize() * (8.0f / 6.0f);
+	const float InputTop = y - 2.0f;
+	m_NumShownLines = 0;
+	if(m_Mode == MODE_NONE)
+	{
+		m_ChatScroll = 0;
+		m_SelectedLine = -1;
+		m_Touching = false;
+	}
+
 	if(m_Mode != MODE_NONE)
 	{
-		RenderQuickButtons(Width, y - 2.0f);
-
 		// render chat input
 		CTextCursor InputCursor;
 		InputCursor.SetPosition(vec2(x, y));
@@ -1355,7 +1402,7 @@ void CChat::OnRender()
 		RealMsgPaddingY = 0;
 	}
 
-	for(int i = 0; i < MAX_LINES; i++)
+	for(int i = m_ChatScroll; i < MAX_LINES; i++)
 	{
 		CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
 		if(!Line.m_Initialized)
@@ -1370,6 +1417,13 @@ void CChat::OnRender()
 			break;
 
 		float Blend = Now > Line.m_Time + 14 * time_freq() && !m_PrevShowChat ? 1.0f - (Now - Line.m_Time - 14 * time_freq()) / (2.0f * time_freq()) : 1.0f;
+
+		if(m_Mode != MODE_NONE && m_NumShownLines < MAX_LINES)
+		{
+			m_aShownLines[m_NumShownLines].m_Index = ((m_CurrentLine - i) + MAX_LINES) % MAX_LINES;
+			m_aShownLines[m_NumShownLines].m_Rect = {x, y, (float)g_Config.m_ClChatWidth, Line.m_aYOffset[OffsetType]};
+			m_NumShownLines++;
+		}
 
 		// Draw backgrounds for messages in one batch
 		if(!g_Config.m_ClChatOld)
@@ -1402,6 +1456,9 @@ void CChat::OnRender()
 			TextRender()->RenderTextContainer(Line.m_TextContainerIndex, TextColor, TextOutlineColor, 0, (y + RealMsgPaddingY / 2.0f) - Line.m_TextYOffset);
 		}
 	}
+
+	if(m_Mode != MODE_NONE)
+		HandleTouch(Width, InputTop);
 }
 
 void CChat::EnsureCoherentFontSize() const

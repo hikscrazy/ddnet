@@ -772,8 +772,8 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	NamePlate.Update(*GameClient(), Data);
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
 
-	// client icon left of the own names
-	if(Mine)
+	// client icon left of the names of everybody who uses this client
+	if(Mine || HasClientMark(ClientData.m_ColorFeet))
 	{
 		const float Size = Data.m_FontSize;
 		const float Left = Position.x - TextRender()->TextWidth(Size, Data.m_aName) / 2.0f - Size - 8.0f;

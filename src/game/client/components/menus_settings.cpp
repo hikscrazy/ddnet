@@ -30,13 +30,13 @@ void CMenus::PopupConfirmColonization()
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	static int s_Page = 0;
-	static CButtonContainer s_aPageButtons[5];
-	const char *apPages[5] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы"};
+	static CButtonContainer s_aPageButtons[6];
+	const char *apPages[6] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Лишнее"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 5.0f;
-	for(int i = 0; i < 5; i++)
+	const float Width = Bar.w / 6.0f;
+	for(int i = 0; i < 6; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -80,9 +80,6 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			}
 		}
 
-		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
-			g_Config.m_ClLocalAutoFire ^= 1;
 	}
 	else if(s_Page == 2)
 	{
@@ -101,6 +98,12 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			else
 				PopupConfirm("Предупреждение", "ВЫ УВЕРЕНЫ?", "КОЛОНИЗАЦИЯ", "отмена", &CMenus::PopupConfirmColonization);
 		}
+	}
+	else if(s_Page == 5)
+	{
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
+			g_Config.m_ClLocalAutoFire ^= 1;
 	}
 	else
 	{

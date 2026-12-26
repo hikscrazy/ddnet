@@ -13,6 +13,7 @@
 #include <generated/protocol7.h>
 
 #include <game/client/component.h>
+#include <game/client/ui_rect.h>
 #include <game/client/lineinput.h>
 #include <game/client/render.h>
 
@@ -68,8 +69,22 @@ class CChat : public CComponent
 	CLine m_aLines[MAX_LINES];
 	int m_CurrentLine;
 
-	bool m_QuickButtonTouching = false;
-	void RenderQuickButtons(float Width, float Top);
+	// touch controls of the open chat: scrolling and selecting messages
+	struct CShownLine
+	{
+		int m_Index;
+		CUIRect m_Rect;
+	};
+	CShownLine m_aShownLines[MAX_LINES];
+	int m_NumShownLines = 0;
+	int m_SelectedLine = -1;
+	int m_ChatScroll = 0;
+	bool m_Touching = false;
+	bool m_Dragging = false;
+	vec2 m_TouchStart;
+	vec2 m_TouchLast;
+	float m_ScrollAnchor = 0.0f;
+	void HandleTouch(float Width, float InputTop);
 
 	enum
 	{
