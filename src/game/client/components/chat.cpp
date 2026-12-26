@@ -25,6 +25,7 @@
 #include <game/client/components/skins.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
+#include <game/client/ui_rect.h>
 #include <game/localization.h>
 
 char CChat::ms_aDisplayText[MAX_CHAT_LENGTH] = "";
@@ -1171,6 +1172,69 @@ void CChat::OnPrepareLines(float y)
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }
 
+void CChat::RenderQuickButtons(float Width, float Top)
+{
+	const char *apLabels[3] = {"tab", "reply", "copy"};
+	const float ButtonWidth = 40.0f, ButtonHeight = 18.0f;
+	CUIRect aButtons[3];
+	for(int i = 0; i < 3; i++)
+	{
+		aButtons[i] = {Width - (3 - i) * (ButtonWidth + 4.0f), Top, ButtonWidth, ButtonHeight};
+		aButtons[i].Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 4.0f);
+		const float TextWidth = TextRender()->TextWidth(10.0f, apLabels[i]);
+		TextRender()->Text(aButtons[i].x + (ButtonWidth - TextWidth) / 2.0f, Top + 3.0f, 10.0f, apLabels[i]);
+	}
+
+	// react once when a finger goes down on a button
+	const bool Touching = !Input()->TouchFingerStates().empty();
+	int Pressed = -1;
+	if(Touching && !m_QuickButtonTouching)
+	{
+		const vec2 Finger = Input()->TouchFingerStates().back().m_Position;
+		const vec2 Point(Finger.x * Width, Finger.y * 300.0f);
+		for(int i = 0; i < 3; i++)
+		{
+			if(aButtons[i].Inside(Point))
+				Pressed = i;
+		}
+	}
+	m_QuickButtonTouching = Touching;
+
+	if(Pressed == 0)
+	{
+		// same as the tab key: completes the name
+		IInput::CEvent Event = {};
+		Event.m_Flags = IInput::FLAG_PRESS;
+		Event.m_Key = KEY_TAB;
+		OnInput(Event);
+		return;
+	}
+	if(Pressed < 0)
+		return;
+
+	// newest message of another player
+	for(int i = 0; i < MAX_LINES; i++)
+	{
+		const CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
+		if(!Line.m_Initialized || Line.m_ClientId < 0 ||
+			Line.m_ClientId == GameClient()->m_aLocalIds[0] || Line.m_ClientId == GameClient()->m_aLocalIds[1])
+			continue;
+		const char *pName = GameClient()->m_aClients[Line.m_ClientId].m_aName;
+		char aBuf[MAX_CHAT_LENGTH + 80];
+		if(Pressed == 1)
+		{
+			str_format(aBuf, sizeof(aBuf), "%s: ", pName);
+			m_Input.Set(aBuf);
+		}
+		else
+		{
+			str_format(aBuf, sizeof(aBuf), "%s: %s", pName, Line.m_aText);
+			Input()->SetClipboardText(aBuf);
+		}
+		break;
+	}
+}
+
 void CChat::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -1200,6 +1264,8 @@ void CChat::OnRender()
 	float ScaledFontSize = FontSize() * (8.0f / 6.0f);
 	if(m_Mode != MODE_NONE)
 	{
+		RenderQuickButtons(Width, y - 2.0f);
+
 		// render chat input
 		CTextCursor InputCursor;
 		InputCursor.SetPosition(vec2(x, y));

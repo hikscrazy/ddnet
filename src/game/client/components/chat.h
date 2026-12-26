@@ -68,6 +68,9 @@ class CChat : public CComponent
 	CLine m_aLines[MAX_LINES];
 	int m_CurrentLine;
 
+	bool m_QuickButtonTouching = false;
+	void RenderQuickButtons(float Width, float Top);
+
 	enum
 	{
 		// client IDs for special messages

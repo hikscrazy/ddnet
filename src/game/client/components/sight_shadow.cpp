@@ -69,7 +69,7 @@ bool CSightShadow::IsHidden(vec2 Pos) const
 	if(Length < TILE)
 		return false;
 	// the same area which OnRender darkens: behind the wall
-	const float Start = CastRay(Eye, (Pos - Eye) / Length, Length, true);
+	const float Start = CastRay(Eye, (Pos - Eye) / Length, Length, false);
 	return Start < Length;
 }
 
@@ -94,15 +94,15 @@ void CSightShadow::OnRender()
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
 	vec2 PrevDir(1.0f, 0.0f);
-	float PrevStart = CastRay(Eye, PrevDir, Far, true);
+	float PrevStart = CastRay(Eye, PrevDir, Far, false);
 	for(int i = 1; i <= NUM_RAYS; i++)
 	{
 		const float Angle = 2.0f * pi * i / NUM_RAYS;
 		const vec2 Dir(std::cos(Angle), std::sin(Angle));
-		const float Start = CastRay(Eye, Dir, Far, true);
+		const float Start = CastRay(Eye, Dir, Far, false);
 		if(PrevStart < Far || Start < Far)
 		{
-			// everything behind the wall is covered, to the end of the screen
+			// the wall and everything behind it is covered, to the end of the screen
 			const vec2 A = Eye + PrevDir * PrevStart;
 			const vec2 B = Eye + Dir * Start;
 			Graphics()->SetColor4(Dark, Dark, Dark, Dark);

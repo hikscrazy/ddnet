@@ -11,6 +11,7 @@ class CColonization : public CComponent
 	IGraphics::CTextureHandle m_Cat;
 
 public:
+	IGraphics::CTextureHandle CatTexture() const { return m_Cat; }
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnRender() override;

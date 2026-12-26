@@ -634,8 +634,11 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	if(!ScreenRect.Inside(Position))
 		return;
 
+	// the own tee and the dummy
+	const bool Mine = pPlayerInfo->m_Local || (Client()->DummyConnected() && pPlayerInfo->m_ClientId == GameClient()->m_aLocalIds[!g_Config.m_ClDummy]);
+
 	// no names of players behind blocks
-	if(!pPlayerInfo->m_Local && GameClient()->m_SightShadow.IsHidden(Position))
+	if(!Mine && GameClient()->m_SightShadow.IsHidden(Position))
 		return;
 
 	CNamePlateData Data;
@@ -645,7 +648,7 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 
 	Data.m_InGame = true;
 
-	Data.m_ShowName = pPlayerInfo->m_Local ? g_Config.m_ClNamePlatesOwn : g_Config.m_ClNamePlates;
+	Data.m_ShowName = Mine || g_Config.m_ClNamePlates;
 	str_copy(Data.m_aName, GameClient()->m_aClients[pPlayerInfo->m_ClientId].m_aName);
 	Data.m_ShowFriendMark = Data.m_ShowName && g_Config.m_ClNamePlatesFriendMark && GameClient()->m_aClients[pPlayerInfo->m_ClientId].m_Friend;
 	Data.m_ShowClientId = Data.m_ShowName && (g_Config.m_Debug || g_Config.m_ClNamePlatesIds);
@@ -768,6 +771,21 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	CNamePlate &NamePlate = m_pData->m_aNamePlates[pPlayerInfo->m_ClientId];
 	NamePlate.Update(*GameClient(), Data);
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
+
+	// client icon left of the own names
+	if(Mine)
+	{
+		const float Size = Data.m_FontSize;
+		const float Left = Position.x - TextRender()->TextWidth(Size, Data.m_aName) / 2.0f - Size - 8.0f;
+		const float Top = Position.y - g_Config.m_ClNamePlatesOffset - Size - 3.0f;
+		Graphics()->TextureSet(GameClient()->m_Colonization.CatTexture());
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
+		const IGraphics::CQuadItem Quad(Left, Top, Size, Size);
+		Graphics()->QuadsDrawTL(&Quad, 1);
+		Graphics()->QuadsEnd();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	}
 }
 
 void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
