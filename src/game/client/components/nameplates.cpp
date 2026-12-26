@@ -634,6 +634,10 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	if(!ScreenRect.Inside(Position))
 		return;
 
+	// no names of players behind blocks
+	if(!pPlayerInfo->m_Local && GameClient()->m_SightShadow.IsHidden(Position))
+		return;
+
 	CNamePlateData Data;
 
 	const auto &ClientData = GameClient()->m_aClients[pPlayerInfo->m_ClientId];

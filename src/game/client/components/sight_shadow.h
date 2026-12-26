@@ -5,19 +5,18 @@
 
 #include <game/client/component.h>
 
-#include <vector>
-
-// Darkens the tiles which the own tee cannot see because solid blocks are in the way.
+// Darkens everything which the own tee cannot see because solid blocks are in the way.
 class CSightShadow : public CComponent
 {
-	std::vector<unsigned char> m_vSolid;
-	std::vector<unsigned char> m_vVisible;
-
-	bool RayClear(vec2 Eye, int TargetX, int TargetY) const;
+	bool IsActive() const;
+	// distance from the eye along Dir to the first solid tile, or MaxDistance
+	float CastRay(vec2 Eye, vec2 Dir, float MaxDistance) const;
 
 public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnRender() override;
+	// true if the shadow is enabled and solid blocks are between the own tee and Pos
+	bool IsHidden(vec2 Pos) const;
 };
 
 #endif

@@ -1,5 +1,7 @@
 #include "sight_shadow.h"
 
+#include <base/math.h>
+
 #include <engine/client.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
@@ -11,46 +13,65 @@
 #include <cmath>
 
 static constexpr float TILE = 32.0f;
-static constexpr int MAX_TILES = 160;
+static constexpr int NUM_RAYS = 1440;
+// how deep the light reaches into a wall and how wide the soft edge is
+static constexpr float WALL_LIGHT = 20.0f;
+static constexpr float SOFT_EDGE = 14.0f;
 
-// walks over all tiles between the eye and the center of the target tile
-bool CSightShadow::RayClear(vec2 Eye, int TargetX, int TargetY) const
+bool CSightShadow::IsActive() const
 {
-	const float StartX = Eye.x / TILE, StartY = Eye.y / TILE;
-	const float DirX = TargetX + 0.5f - StartX, DirY = TargetY + 0.5f - StartY;
-	int x = (int)std::floor(StartX), y = (int)std::floor(StartY);
-	const int StepX = DirX > 0 ? 1 : -1, StepY = DirY > 0 ? 1 : -1;
-	const float DeltaX = DirX != 0.0f ? std::abs(1.0f / DirX) : 1e9f;
-	const float DeltaY = DirY != 0.0f ? std::abs(1.0f / DirY) : 1e9f;
-	float NextX = DirX > 0 ? (x + 1 - StartX) * DeltaX : (StartX - x) * DeltaX;
-	float NextY = DirY > 0 ? (y + 1 - StartY) * DeltaY : (StartY - y) * DeltaY;
-	for(int i = 0; i < MAX_TILES * 2; i++)
+	if(g_Config.m_ClSightShadow <= 0)
+		return false;
+	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
+		return false;
+	return GameClient()->m_Snap.m_pLocalCharacter != nullptr;
+}
+
+float CSightShadow::CastRay(vec2 Eye, vec2 Dir, float MaxDistance) const
+{
+	// walk over all tiles which the ray crosses
+	int x = (int)std::floor(Eye.x / TILE), y = (int)std::floor(Eye.y / TILE);
+	const int StepX = Dir.x > 0 ? 1 : -1, StepY = Dir.y > 0 ? 1 : -1;
+	const float DeltaX = Dir.x != 0.0f ? std::abs(TILE / Dir.x) : 1e9f;
+	const float DeltaY = Dir.y != 0.0f ? std::abs(TILE / Dir.y) : 1e9f;
+	float NextX = (Dir.x > 0 ? (x + 1) - Eye.x / TILE : Eye.x / TILE - x) * DeltaX;
+	float NextY = (Dir.y > 0 ? (y + 1) - Eye.y / TILE : Eye.y / TILE - y) * DeltaY;
+	while(true)
 	{
+		float Distance;
 		if(NextX < NextY)
 		{
+			Distance = NextX;
 			NextX += DeltaX;
 			x += StepX;
 		}
 		else
 		{
+			Distance = NextY;
 			NextY += DeltaY;
 			y += StepY;
 		}
-		if(x == TargetX && y == TargetY)
-			return true;
+		if(Distance >= MaxDistance)
+			return MaxDistance;
 		if(Collision()->CheckPoint((x + 0.5f) * TILE, (y + 0.5f) * TILE))
-			return false;
+			return Distance;
 	}
-	return true;
+}
+
+bool CSightShadow::IsHidden(vec2 Pos) const
+{
+	if(!IsActive())
+		return false;
+	const vec2 Eye = GameClient()->m_LocalCharacterPos;
+	const float Length = distance(Eye, Pos);
+	if(Length < TILE)
+		return false;
+	return CastRay(Eye, (Pos - Eye) / Length, Length) < Length;
 }
 
 void CSightShadow::OnRender()
 {
-	if(g_Config.m_ClSightShadow <= 0)
-		return;
-	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
-		return;
-	if(!GameClient()->m_Snap.m_pLocalCharacter)
+	if(!IsActive())
 		return;
 
 	const CScreenRect Previous = Graphics()->GetScreen();
@@ -58,45 +79,41 @@ void CSightShadow::OnRender()
 	const CScreenRect World = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom);
 	Graphics()->MapScreen(World);
 
-	const int FirstX = (int)std::floor(World.m_TopLeft.x / TILE);
-	const int FirstY = (int)std::floor(World.m_TopLeft.y / TILE);
-	const int Width = std::min((int)std::floor(World.m_BottomRight.x / TILE) - FirstX + 1, MAX_TILES);
-	const int Height = std::min((int)std::floor(World.m_BottomRight.y / TILE) - FirstY + 1, MAX_TILES);
 	const vec2 Eye = GameClient()->m_LocalCharacterPos;
+	// long enough to reach behind every corner of the screen
+	const float FarX = std::max(std::abs(Eye.x - World.m_TopLeft.x), std::abs(Eye.x - World.m_BottomRight.x));
+	const float FarY = std::max(std::abs(Eye.y - World.m_TopLeft.y), std::abs(Eye.y - World.m_BottomRight.y));
+	const float Far = length(vec2(FarX, FarY)) + 2.0f * TILE;
 
-	m_vSolid.assign(Width * Height, 0);
-	m_vVisible.assign(Width * Height, 0);
-	for(int y = 0; y < Height; y++)
-	{
-		for(int x = 0; x < Width; x++)
-		{
-			m_vSolid[y * Width + x] = Collision()->CheckPoint((FirstX + x + 0.5f) * TILE, (FirstY + y + 0.5f) * TILE);
-			m_vVisible[y * Width + x] = RayClear(Eye, FirstX + x, FirstY + y);
-		}
-	}
+	const ColorRGBA Dark(0.0f, 0.0f, 0.0f, g_Config.m_ClSightShadow / 100.0f);
+	const ColorRGBA Clear(0.0f, 0.0f, 0.0f, 0.0f);
 
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
-	Graphics()->SetColor(0.0f, 0.0f, 0.0f, g_Config.m_ClSightShadow / 100.0f);
-	for(int y = 0; y < Height; y++)
+	vec2 PrevDir(1.0f, 0.0f);
+	float PrevStart = CastRay(Eye, PrevDir, Far) + WALL_LIGHT;
+	for(int i = 1; i <= NUM_RAYS; i++)
 	{
-		for(int x = 0; x < Width; x++)
+		const float Angle = 2.0f * pi * i / NUM_RAYS;
+		const vec2 Dir(std::cos(Angle), std::sin(Angle));
+		const float Start = CastRay(Eye, Dir, Far) + WALL_LIGHT;
+		if(PrevStart < Far || Start < Far)
 		{
-			bool Visible = m_vVisible[y * Width + x];
-			// a wall is lit if the air next to it is visible
-			if(!Visible && m_vSolid[y * Width + x])
-			{
-				for(int NearY = std::max(y - 1, 0); NearY <= std::min(y + 1, Height - 1); NearY++)
-					for(int NearX = std::max(x - 1, 0); NearX <= std::min(x + 1, Width - 1); NearX++)
-						if(!m_vSolid[NearY * Width + NearX] && m_vVisible[NearY * Width + NearX])
-							Visible = true;
-			}
-			if(!Visible)
-			{
-				const IGraphics::CQuadItem Quad((FirstX + x) * TILE, (FirstY + y) * TILE, TILE, TILE);
-				Graphics()->QuadsDrawTL(&Quad, 1);
-			}
+			const vec2 A = Eye + PrevDir * PrevStart;
+			const vec2 B = Eye + Dir * Start;
+			const vec2 SoftA = A + PrevDir * SOFT_EDGE;
+			const vec2 SoftB = B + Dir * SOFT_EDGE;
+
+			Graphics()->SetColor4(Clear, Clear, Dark, Dark);
+			const IGraphics::CFreeformItem Edge(A, B, SoftA, SoftB);
+			Graphics()->QuadsDrawFreeform(&Edge, 1);
+
+			Graphics()->SetColor4(Dark, Dark, Dark, Dark);
+			const IGraphics::CFreeformItem Shadow(SoftA, SoftB, Eye + PrevDir * (Far + 2.0f * TILE), Eye + Dir * (Far + 2.0f * TILE));
+			Graphics()->QuadsDrawFreeform(&Shadow, 1);
 		}
+		PrevDir = Dir;
+		PrevStart = Start;
 	}
 	Graphics()->QuadsEnd();
 	Graphics()->MapScreen(Previous);
