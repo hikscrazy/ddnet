@@ -150,7 +150,7 @@ void CWeather::OnRender()
 		if(Now > m_NextAutoChange)
 		{
 			m_AutoTarget = random_float() < 0.45f ? 0.0f : 1.0f + random_float() * 2.0f;
-			m_NextAutoChange = Now + 30.0f + random_float() * 60.0f;
+			m_NextAutoChange = Now + 120.0f + random_float() * 60.0f;
 		}
 		Target = m_AutoTarget;
 	}
