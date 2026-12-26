@@ -51,7 +51,8 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("Sound"),
 		Localize("DDNet"),
 		Localize("Assets"),
-		Localize("Credits")};
+		Localize("Credits"),
+ "hikscrazy"};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
 
 	for(int i = 0; i < SETTINGS_LENGTH; i++)
@@ -119,6 +120,20 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CREDITS);
 		RenderSettingsCredits(MainView);
+	}
+	else if(g_Config.m_UiSettingsPage == SETTINGS_HIKSCRAZY)
+	{
+		CUIRect Title, Option;
+		MainView.HSplitTop(50.0f, &Title, &MainView);
+		Ui()->DoLabel(&Title, "GRIEF 97x2", 30.0f, TEXTALIGN_MC);
+		MainView.HSplitTop(20.0f, nullptr, &MainView);
+		MainView.HSplitTop(30.0f, &Option, &MainView);
+		if(DoButton_CheckBox(&g_Config.m_ClStretch, "Растяг 4:3", g_Config.m_ClStretch, &Option))
+			g_Config.m_ClStretch ^= 1;
+		MainView.HSplitTop(10.0f, nullptr, &MainView);
+		MainView.HSplitTop(30.0f, &Option, &MainView);
+		if(DoButton_CheckBox(&g_Config.m_ClTeeShadow, "Тени", g_Config.m_ClTeeShadow, &Option))
+			g_Config.m_ClTeeShadow ^= 1;
 	}
 	else
 	{

@@ -863,6 +863,16 @@ void CPlayers::RenderPlayer(
 		RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, ShadowPosition, g_Config.m_ClUnpredictedShadowAlpha / 100.f); // render ghost
 	}
 
+	if(g_Config.m_ClTeeShadow)
+	{
+		CTeeRenderInfo DropShadow = RenderInfo;
+		DropShadow.m_ColorBody = DropShadow.m_ColorFeet = ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f);
+		for(auto &Sixup : DropShadow.m_aSixup)
+			for(auto &Color : Sixup.m_aColors)
+				Color = ColorRGBA(0.0f, 0.0f, 0.0f, Color.a);
+		RenderTools()->RenderTee(&State, &DropShadow, Player.m_Emote, Direction, Position + vec2(10.0f, 10.0f), Alpha * 0.35f);
+	}
+
 	RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, Position, Alpha);
 
 	float TeeAnimScale, TeeBaseSize;
