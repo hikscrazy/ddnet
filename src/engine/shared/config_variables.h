@@ -227,7 +227,6 @@ MACRO_CONFIG_STR(ClDummy7SkinEyes, dummy7_skin_eyes, protocol7::MAX_SKIN_ARRAY_S
 // MACRO_CONFIG_STR(ClCensorUrl, cl_censor_url, 100, "https://info.ddnet.org/censor.json", CFGFLAG_CLIENT | CFGFLAG_SAVE, "URL used to download words to censor (must start with https://)")
 
 MACRO_CONFIG_INT(UiPage, ui_page, 6, 6, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface page")
-MACRO_CONFIG_INT(ClSightShadowLength, cl_sight_shadow_length, 3, 1, 10, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Length of the shadow behind blocks in tiles")
 MACRO_CONFIG_INT(ClStretchAmount, cl_stretch_amount, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Picture stretch (0 = off, 100 = as wide as a square screen)")
 MACRO_CONFIG_INT(ClColonization, cl_colonization, 0, 0, 1, CFGFLAG_CLIENT, "Joke mode which covers the world with cats")
 MACRO_CONFIG_INT(ClNoParticles, cl_no_particles, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Do not create particles")

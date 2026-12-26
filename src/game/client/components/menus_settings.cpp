@@ -54,8 +54,6 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
-		NextRow();
-		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadowLength, &g_Config.m_ClSightShadowLength, &Option, "Длина тени", 1, 10);
 	}
 	else if(s_Page == 1)
 	{
