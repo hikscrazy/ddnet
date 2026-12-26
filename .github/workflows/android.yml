@@ -25,9 +25,11 @@ jobs:
       env:
         TW_KEY_NAME: /home/runner/my.jks
         TW_KEY_ALIAS: my-key
+        TW_KEY_PW: hikclient-key
+        KEYSTORE: ${{ secrets.KEYSTORE }}
       run: |
-        export TW_KEY_PW="$(openssl rand -hex 24)"
-        keytool -genkey -keystore "$TW_KEY_NAME" -keyalg RSA -keysize 2048 -validity 10000 -alias "$TW_KEY_ALIAS" -storepass "$TW_KEY_PW" -dname "CN=hikscrazy"
+        if [ -z "$KEYSTORE" ]; then echo "::error::Secret KEYSTORE is not set"; exit 1; fi
+        echo "$KEYSTORE" | base64 -d > "$TW_KEY_NAME"
         export ANDROID_HOME=/home/runner/Android/Sdk
         unset ANDROID_SDK_ROOT
         export PATH=/home/runner/cmake/bin:$PATH
