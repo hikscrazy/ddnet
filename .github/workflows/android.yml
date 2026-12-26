@@ -31,7 +31,7 @@ jobs:
         export ANDROID_HOME=/home/runner/Android/Sdk
         unset ANDROID_SDK_ROOT
         export PATH=/home/runner/cmake/bin:$PATH
-        scripts/android/cmake_android.sh arm64 HikClient org.hikscrazy.client Release build-android
+        scripts/android/cmake_android.sh arm64 HikClient org.hikscrazy Release build-android
 
     - uses: actions/upload-artifact@v6
       with:
