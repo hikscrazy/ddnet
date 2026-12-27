@@ -37,6 +37,7 @@ void CWeather::OnInit()
 	m_RainSample = Sound()->LoadOpus("audio/weather_rain.opus");
 	m_ThunderSample = Sound()->LoadOpus("audio/weather_thunder.opus");
 	m_SplashSample = Sound()->LoadOpus("audio/weather_splash.opus");
+	m_TabSample = Sound()->LoadOpus("audio/menu_tab.opus");
 }
 
 void CWeather::OnReset()
@@ -266,6 +267,12 @@ void CWeather::RenderSun(const CScreenRect &World)
 	Graphics()->BlendNormal();
 }
 
+void CWeather::PlayTabSound()
+{
+	if(g_Config.m_SndEnable && m_TabSample >= 0)
+		Sound()->Play(CSounds::CHN_GUI, m_TabSample, 0, 0.8f);
+}
+
 void CWeather::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -390,8 +397,16 @@ void CWeather::OnRender()
 	{
 		if(Now > m_NextRandomBolt)
 		{
+			// with a chance of 1% the lightning hits the own tee
+			const bool HitsTee = m_NextRandomBolt > 0.0f && g_Config.m_ClLightningKill && HasTee &&
+					     Client()->State() == IClient::STATE_ONLINE && random_float() < 0.01f;
+			if(HitsTee)
+			{
+				Strike(vec2(Tee.x + (random_float() - 0.5f) * 200.0f, World.m_TopLeft.y - 50.0f), Tee);
+				GameClient()->m_Chat.SendChat(0, "/kill");
+			}
 			const float x = mix(World.m_TopLeft.x, World.m_BottomRight.x, random_float());
-			for(float y = World.m_TopLeft.y + 40.0f; y < World.m_BottomRight.y; y += 16.0f)
+			for(float y = World.m_TopLeft.y + 40.0f; !HitsTee && y < World.m_BottomRight.y; y += 16.0f)
 			{
 				if(Collision()->CheckPoint(x, y) && !Collision()->CheckPoint(x, y - 32.0f))
 				{

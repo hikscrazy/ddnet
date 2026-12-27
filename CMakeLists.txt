@@ -1251,6 +1251,7 @@ set(EXPECTED_DATA
   audio/hook_noattach-01.wv
   audio/hook_noattach-02.wv
   audio/hook_noattach-03.wv
+  audio/menu_tab.opus
   audio/music_menu.wv
   audio/sfx_ctf_cap_pl.wv
   audio/sfx_ctf_drop.wv

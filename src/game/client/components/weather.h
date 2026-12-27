@@ -17,6 +17,7 @@ class CWeather : public CComponent
 	int m_RainSample = -1;
 	int m_ThunderSample = -1;
 	int m_SplashSample = -1;
+	int m_TabSample = -1;
 	float m_Snow = 0.0f; // like m_Intensity
 	float m_SnowFall = 0.0f;
 	float m_PuddleLevel = 0.0f;
@@ -57,6 +58,7 @@ public:
 	// drawn on top of the whole world
 	void RenderFlash(float Width, float Height);
 	float Wetness() const { return m_Wetness; }
+	void PlayTabSound();
 };
 
 #endif

@@ -247,6 +247,7 @@ MACRO_CONFIG_INT(ClSunRays, cl_sun_rays, 5, 1, 10, CFGFLAG_CLIENT | CFGFLAG_SAVE
 MACRO_CONFIG_INT(ClSunHue, cl_sun_hue, 45, 0, 360, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Color of the sun")
 MACRO_CONFIG_INT(ClSunReflect, cl_sun_reflect, 60, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Strength of the reflections")
 MACRO_CONFIG_INT(ClChatBubbles, cl_chat_bubbles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show chat messages above the players")
+MACRO_CONFIG_INT(ClLightningKill, cl_lightning_kill, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Random lightning in the rain can hit the own tee, which sends /kill")
 MACRO_CONFIG_INT(ClNoParticles, cl_no_particles, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Do not create particles")
 MACRO_CONFIG_INT(ClLocalAutoFire, cl_local_auto_fire, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Pistol autofire on DDRace and local servers")
 MACRO_CONFIG_INT(ClSightShadow, cl_sight_shadow, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Darkness of the area hidden behind blocks")

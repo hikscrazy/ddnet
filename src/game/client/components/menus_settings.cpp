@@ -27,11 +27,14 @@ void CMenus::PopupConfirmColonization()
 	g_Config.m_ClColonization = 1;
 }
 
+static int s_ClientPage = 0;
+static int s_ClientWeatherPage = 0;
+
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
-	static int s_Page = 0;
+	int &s_Page = s_ClientPage;
 	static CButtonContainer s_aPageButtons[7];
-	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Доп.", "Погода"};
+	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
@@ -115,7 +118,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 				*pValue ^= 1;
 		};
 
-		static int s_Weather = 0;
+		int &s_Weather = s_ClientWeatherPage;
 		static CButtonContainer s_aWeatherButtons[4];
 		const char *apWeather[4] = {"Дождь", "Снег", "Солнце", "Молния"};
 		const auto &&Choice = [&](CButtonContainer *pButtons, const char **ppNames, int *pValue) {
@@ -178,6 +181,9 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
 			g_Config.m_ClChatBubbles ^= 1;
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClLightningKill, "Молния может убить (1% в дождь)", g_Config.m_ClLightningKill, &Option))
+			g_Config.m_ClLightningKill ^= 1;
 	}
 	else
 	{
@@ -190,6 +196,13 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 
 void CMenus::RenderSettings(CUIRect MainView)
 {
+	// sound when switching tabs
+	static int s_LastTab = -1;
+	const int Tab = g_Config.m_UiSettingsPage * 100 + s_ClientPage * 10 + s_ClientWeatherPage;
+	if(s_LastTab >= 0 && Tab != s_LastTab)
+		GameClient()->m_Weather.PlayTabSound();
+	s_LastTab = Tab;
+
 	// render background
 	CUIRect Button, TabBar, RestartBar;
 	MainView.VSplitRight(120.0f, &MainView, &TabBar);
