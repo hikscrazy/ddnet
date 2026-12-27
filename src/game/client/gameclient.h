@@ -152,8 +152,10 @@ enum class EClientIdFormat
 
 // Players of this client are recognized by the highest byte of their feet color, which is not used for the color itself.
 constexpr unsigned CLIENT_MARK = 0x48000000u;
-constexpr unsigned MarkColor(unsigned Color) { return (Color & 0x00ffffffu) | CLIENT_MARK; }
-constexpr bool HasClientMark(int Color) { return (static_cast<unsigned>(Color) & 0xff000000u) == CLIENT_MARK; }
+constexpr unsigned DEV_MARK = 0x44000000u; // a user of this client who is a developer
+constexpr unsigned MarkColor(unsigned Color, bool Developer) { return (Color & 0x00ffffffu) | (Developer ? DEV_MARK : CLIENT_MARK); }
+constexpr bool HasDevMark(int Color) { return (static_cast<unsigned>(Color) & 0xff000000u) == DEV_MARK; }
+constexpr bool HasClientMark(int Color) { return (static_cast<unsigned>(Color) & 0xff000000u) == CLIENT_MARK || HasDevMark(Color); }
 
 class CGameClient : public IGameClient
 {
@@ -685,6 +687,8 @@ public:
 	// Returns true if the requested skin change got applied by the server
 	bool GotWantedSkin7(bool Dummy);
 	void SendInfo(bool Start);
+	static bool DevPasswordOk(const char *pPassword);
+	static bool IsDeveloper();
 	void SendDummyInfo(bool Start) override;
 	void SendKill() const;
 	void SendReadyChange7(); // NOLINT(readability-make-member-function-const)

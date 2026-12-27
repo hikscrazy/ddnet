@@ -33,13 +33,13 @@ static int s_ClientWeatherPage = 0;
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	int &s_Page = s_ClientPage;
-	static CButtonContainer s_aPageButtons[7];
-	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода"};
+	static CButtonContainer s_aPageButtons[8];
+	const char *apPages[8] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода", "Автоответы"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 7.0f;
-	for(int i = 0; i < 7; i++)
+	const float Width = Bar.w / 8.0f;
+	for(int i = 0; i < 8; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -172,6 +172,50 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			Slider(&g_Config.m_ClLightningBrightness, "Яркость", 0, 100);
 			Slider(&g_Config.m_ClLightningFlash, "Вспышка", 0, 100);
 		}
+	}
+	else if(s_Page == 7)
+	{
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClAutoReply, "Отвечать, когда меня отметили", g_Config.m_ClAutoReply, &Option))
+			g_Config.m_ClAutoReply ^= 1;
+
+		static CLineInputBuffered<64> s_WordInput;
+		static CLineInputBuffered<160> s_AnswerInput;
+		static CButtonContainer s_AddButton;
+		s_WordInput.SetEmptyText("Вопрос (слово)");
+		s_AnswerInput.SetEmptyText("Ответ");
+		NextRow();
+		CUIRect Word, Answer;
+		Option.VSplitRight(100.0f, &Option, &Button);
+		Option.VSplitRight(8.0f, &Option, nullptr);
+		Option.VSplitLeft(Option.w * 0.35f, &Word, &Answer);
+		Answer.VSplitLeft(8.0f, nullptr, &Answer);
+		Ui()->DoClearableEditBox(&s_WordInput, &Word, 14.0f);
+		Ui()->DoClearableEditBox(&s_AnswerInput, &Answer, 14.0f);
+		if(DoButton_Menu(&s_AddButton, "Добавить", 0, &Button) && GameClient()->m_Chat.AddAutoReply(s_WordInput.GetString(), s_AnswerInput.GetString()))
+		{
+			s_WordInput.Clear();
+			s_AnswerInput.Clear();
+		}
+
+		static CButtonContainer s_aRemoveButtons[CChat::MAX_AUTO_REPLIES];
+		int Remove = -1;
+		for(int i = 0; i < (int)GameClient()->m_Chat.AutoReplies().size(); i++)
+		{
+			const auto &Reply = GameClient()->m_Chat.AutoReplies()[i];
+			MainView.HSplitTop(22.0f, &Option, &MainView);
+			MainView.HSplitTop(4.0f, nullptr, &MainView);
+			Option.VSplitRight(100.0f, &Option, &Button);
+			char aBuf[256];
+			str_format(aBuf, sizeof(aBuf), "%s - %s", Reply.m_Word.c_str(), Reply.m_Answer.c_str());
+			SLabelProperties Props;
+			Props.m_MaxWidth = Option.w;
+			Props.m_EllipsisAtEnd = true;
+			Ui()->DoLabel(&Option, aBuf, 14.0f, TEXTALIGN_ML, Props);
+			if(DoButton_Menu(&s_aRemoveButtons[i], "Удалить", 0, &Button))
+				Remove = i;
+		}
+		GameClient()->m_Chat.RemoveAutoReply(Remove);
 	}
 	else if(s_Page == 5)
 	{

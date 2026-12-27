@@ -5,11 +5,72 @@
 #include <engine/shared/config.h>
 #include <engine/sound.h>
 
+#include <game/client/gameclient.h>
+#include <game/client/lineinput.h>
 #include <game/localization.h>
 
 void CMenus::RenderSettingsSound(CUIRect MainView)
 {
 	CUIRect Button;
+
+	static bool s_DevPage = false;
+	static CButtonContainer s_DevPageButton, s_BackButton, s_LoginButton, s_DeveloperButton;
+	const auto &&DevPageButton = [&]() {
+		MainView.HSplitTop(12.0f, nullptr, &MainView);
+		MainView.HSplitTop(24.0f, &Button, &MainView);
+		if(DoButton_Menu(&s_DevPageButton, "ДЛЯ РАЗРАБОТЧИКОВ", 0, &Button))
+			s_DevPage = true;
+	};
+	if(s_DevPage)
+	{
+		MainView.HSplitTop(24.0f, &Button, &MainView);
+		if(DoButton_Menu(&s_BackButton, "Назад", 0, &Button))
+			s_DevPage = false;
+		MainView.HSplitTop(16.0f, nullptr, &MainView);
+
+		if(!CGameClient::DevPasswordOk(g_Config.m_ClDevPassword))
+		{
+			static CLineInputBuffered<32> s_PasswordInput;
+			static bool s_Wrong = false;
+			s_PasswordInput.SetHidden(true);
+			s_PasswordInput.SetEmptyText("Пароль");
+			MainView.HSplitTop(24.0f, &Button, &MainView);
+			Ui()->DoClearableEditBox(&s_PasswordInput, &Button, 14.0f);
+			MainView.HSplitTop(8.0f, nullptr, &MainView);
+			MainView.HSplitTop(24.0f, &Button, &MainView);
+			if(DoButton_Menu(&s_LoginButton, "Войти", 0, &Button))
+			{
+				s_Wrong = !CGameClient::DevPasswordOk(s_PasswordInput.GetString());
+				if(!s_Wrong)
+				{
+					str_copy(g_Config.m_ClDevPassword, s_PasswordInput.GetString());
+					s_PasswordInput.Clear();
+				}
+			}
+			if(s_Wrong)
+			{
+				MainView.HSplitTop(24.0f, &Button, &MainView);
+				Ui()->DoLabel(&Button, "Неверный пароль", 14.0f, TEXTALIGN_MC);
+			}
+		}
+		else
+		{
+			MainView.HSplitTop(24.0f, &Button, &MainView);
+			if(DoButton_Menu(&s_DeveloperButton, g_Config.m_ClDeveloper ? "РАЗРАБОТЧИК: вкл" : "РАЗРАБОТЧИК: выкл", g_Config.m_ClDeveloper, &Button))
+			{
+				g_Config.m_ClDeveloper ^= 1;
+				// tell the others right away
+				if(Client()->State() == IClient::STATE_ONLINE)
+				{
+					GameClient()->SendInfo(false);
+					if(Client()->DummyConnected())
+						GameClient()->SendDummyInfo(false);
+				}
+			}
+		}
+		return;
+	}
+
 	MainView.HSplitTop(20.0f, &Button, &MainView);
 	if(DoButton_CheckBox(&g_Config.m_SndEnable, Localize("Use sounds"), g_Config.m_SndEnable, &Button))
 	{
@@ -20,7 +81,10 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 	m_NeedRestartSound = g_Config.m_SndEnable && !Sound()->IsSoundEnabled();
 
 	if(!g_Config.m_SndEnable)
+	{
+		DevPageButton();
 		return;
+	}
 
 	MainView.HSplitTop(20.0f, &Button, &MainView);
 	if(DoButton_CheckBox(&g_Config.m_SndMusic, Localize("Play background music"), g_Config.m_SndMusic, &Button))
@@ -95,4 +159,5 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 		MainView.HSplitTop(20.0f, &Button, &MainView);
 		Ui()->DoScrollbarOption(&g_Config.m_SndBackgroundMusicVolume, &g_Config.m_SndBackgroundMusicVolume, &Button, Localize("Background music volume"), 0, 100, &CUi::ms_LogarithmicScrollbarScale, 0u, "%");
 	}
+	DevPageButton();
 }

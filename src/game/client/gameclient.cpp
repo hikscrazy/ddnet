@@ -43,6 +43,7 @@
 #include "race.h"
 #include "render.h"
 
+#include <base/hash.h>
 #include <base/dbg.h>
 #include <base/io.h>
 #include <base/log.h>
@@ -3196,6 +3197,19 @@ bool CGameClient::GotWantedSkin7(bool Dummy)
 	return true;
 }
 
+bool CGameClient::DevPasswordOk(const char *pPassword)
+{
+	// only the hash is in the public source code
+	char aHash[SHA256_MAXSTRSIZE];
+	sha256_str(sha256(pPassword, str_length(pPassword)), aHash, sizeof(aHash));
+	return str_comp(aHash, "9bc5c48ce5c59fe600b9f29a14244d847c27bcd6f5e8075caa6e7733360e8849") == 0;
+}
+
+bool CGameClient::IsDeveloper()
+{
+	return g_Config.m_ClDeveloper && DevPasswordOk(g_Config.m_ClDevPassword);
+}
+
 void CGameClient::SendInfo(bool Start)
 {
 	if(m_pClient->IsSixup())
@@ -3215,7 +3229,7 @@ void CGameClient::SendInfo(bool Start)
 		Msg.m_pSkin = g_Config.m_ClPlayerSkin;
 		Msg.m_UseCustomColor = g_Config.m_ClPlayerUseCustomColor;
 		Msg.m_ColorBody = g_Config.m_ClPlayerColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClPlayerColorFeet);
+		Msg.m_ColorFeet = MarkColor(g_Config.m_ClPlayerColorFeet, IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_MAIN, &Packer, MSGFLAG_VITAL | MSGFLAG_FLUSH);
@@ -3230,7 +3244,7 @@ void CGameClient::SendInfo(bool Start)
 		Msg.m_pSkin = g_Config.m_ClPlayerSkin;
 		Msg.m_UseCustomColor = g_Config.m_ClPlayerUseCustomColor;
 		Msg.m_ColorBody = g_Config.m_ClPlayerColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClPlayerColorFeet);
+		Msg.m_ColorFeet = MarkColor(g_Config.m_ClPlayerColorFeet, IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_MAIN, &Packer, MSGFLAG_VITAL);
@@ -3257,7 +3271,7 @@ void CGameClient::SendDummyInfo(bool Start)
 		Msg.m_pSkin = g_Config.m_ClDummySkin;
 		Msg.m_UseCustomColor = g_Config.m_ClDummyUseCustomColor;
 		Msg.m_ColorBody = g_Config.m_ClDummyColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClDummyColorFeet);
+		Msg.m_ColorFeet = MarkColor(g_Config.m_ClDummyColorFeet, IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_DUMMY, &Packer, MSGFLAG_VITAL);
@@ -3272,7 +3286,7 @@ void CGameClient::SendDummyInfo(bool Start)
 		Msg.m_pSkin = g_Config.m_ClDummySkin;
 		Msg.m_UseCustomColor = g_Config.m_ClDummyUseCustomColor;
 		Msg.m_ColorBody = g_Config.m_ClDummyColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClDummyColorFeet);
+		Msg.m_ColorFeet = MarkColor(g_Config.m_ClDummyColorFeet, IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_DUMMY, &Packer, MSGFLAG_VITAL);

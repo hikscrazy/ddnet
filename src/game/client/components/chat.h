@@ -17,6 +17,7 @@
 #include <game/client/lineinput.h>
 #include <game/client/render.h>
 
+#include <string>
 #include <vector>
 
 constexpr auto SAVES_FILE = "ddnet-saves.txt";
@@ -183,6 +184,26 @@ private:
 
 	bool LineShouldHighlight(const char *pLine, const char *pName);
 	void StoreSave(const char *pText);
+
+public:
+	// answers to mentions which contain a known word
+	struct CAutoReply
+	{
+		std::string m_Word;
+		std::string m_Answer;
+	};
+	static constexpr int MAX_AUTO_REPLIES = 10;
+	const std::vector<CAutoReply> &AutoReplies() const { return m_vAutoReplies; }
+	bool AddAutoReply(const char *pWord, const char *pAnswer);
+	void RemoveAutoReply(int Index);
+
+private:
+	std::vector<CAutoReply> m_vAutoReplies;
+	int64_t m_aLastAutoReply[MAX_CLIENTS] = {0};
+	int64_t m_LastAnyAutoReply = 0;
+	void LoadAutoReplies();
+	void SaveAutoReplies();
+	void AutoReply(int ClientId, int Team, const char *pMessage);
 
 public:
 	CChat();

@@ -31,6 +31,7 @@ public:
 	char m_aName[std::max((size_t)MAX_NAME_LENGTH, (size_t)protocol7::MAX_NAME_ARRAY_SIZE)];
 	bool m_ShowFriendMark;
 	bool m_ShowCatIcon = false;
+	bool m_ShowDevLabel = false;
 	bool m_ShowClientId;
 	int m_ClientId;
 	float m_FontSizeClientId;
@@ -502,6 +503,34 @@ public:
 		CNamePlatePart(This) {}
 };
 
+// small green label of a developer, right after the icon
+class CNamePlatePartDevLabel : public CNamePlatePartText
+{
+private:
+	float m_FontSize = -INFINITY;
+
+protected:
+	bool UpdateNeeded(CGameClient &This, const CNamePlateData &Data) override
+	{
+		m_Visible = Data.m_ShowDevLabel;
+		if(!m_Visible)
+			return false;
+		m_Color = ColorRGBA(0.3f, 1.0f, 0.3f, Data.m_Color.a);
+		return m_FontSize != Data.m_FontSize * 0.55f;
+	}
+	void UpdateText(CGameClient &This, const CNamePlateData &Data) override
+	{
+		m_FontSize = Data.m_FontSize * 0.55f;
+		CTextCursor Cursor;
+		Cursor.m_FontSize = m_FontSize;
+		This.TextRender()->CreateOrAppendTextContainer(m_TextContainerIndex, &Cursor, "разраб");
+	}
+
+public:
+	CNamePlatePartDevLabel(CGameClient &This) :
+		CNamePlatePartText(This) {}
+};
+
 // Name Plates
 
 class CNamePlate
@@ -545,6 +574,7 @@ private:
 		AddPart<CNamePlatePartNewLine>(This);
 
 		AddPart<CNamePlatePartCatIcon>(This);
+		AddPart<CNamePlatePartDevLabel>(This);
 		AddPart<CNamePlatePartFriendMark>(This);
 		AddPart<CNamePlatePartClientId>(This, false);
 		AddPart<CNamePlatePartName>(This);
@@ -799,6 +829,8 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	// everybody who uses this client has the icon
 	Data.m_ShowCatIcon = Mine || HasClientMark(ClientData.m_ColorFeet);
 
+	Data.m_ShowDevLabel = Mine ? CGameClient::IsDeveloper() : HasDevMark(ClientData.m_ColorFeet);
+
 	// Check if the nameplate is actually on screen
 	CNamePlate &NamePlate = m_pData->m_aNamePlates[pPlayerInfo->m_ClientId];
 	NamePlate.Update(*GameClient(), Data);
@@ -825,6 +857,7 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 	str_utf8_trim_right(Data.m_aName);
 	Data.m_FontSize = FontSize;
 	Data.m_ShowCatIcon = true;
+	Data.m_ShowDevLabel = CGameClient::IsDeveloper();
 
 	Data.m_ShowFriendMark = Data.m_ShowName && g_Config.m_ClNamePlatesFriendMark;
 

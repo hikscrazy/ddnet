@@ -14,6 +14,8 @@
 #include <engine/keys.h>
 #include <engine/shared/config.h>
 #include <engine/shared/csv.h>
+#include <engine/shared/linereader.h>
+#include <engine/storage.h>
 #include <engine/textrender.h>
 
 #include <generated/protocol.h>
@@ -267,6 +269,96 @@ void CChat::OnInit()
 	Console()->Chain("cl_chat_old", ConchainChatOld, this);
 	Console()->Chain("cl_chat_size", ConchainChatFontSize, this);
 	Console()->Chain("cl_chat_width", ConchainChatWidth, this);
+	LoadAutoReplies();
+}
+
+static constexpr const char *AUTO_REPLY_FILE = "hikclient_autoreplies.txt";
+
+void CChat::LoadAutoReplies()
+{
+	m_vAutoReplies.clear();
+	CLineReader Reader;
+	if(!Reader.OpenFile(Storage()->OpenFile(AUTO_REPLY_FILE, IOFLAG_READ, IStorage::TYPE_SAVE)))
+		return;
+	while(const char *pLine = Reader.Get())
+	{
+		const char *pTab = str_find(pLine, "\t");
+		if(pTab && pTab != pLine && pTab[1] != '\0' && (int)m_vAutoReplies.size() < MAX_AUTO_REPLIES)
+			m_vAutoReplies.push_back({std::string(pLine, pTab), pTab + 1});
+	}
+}
+
+void CChat::SaveAutoReplies()
+{
+	IOHANDLE File = Storage()->OpenFile(AUTO_REPLY_FILE, IOFLAG_WRITE, IStorage::TYPE_SAVE);
+	if(!File)
+		return;
+	for(const CAutoReply &Reply : m_vAutoReplies)
+	{
+		const std::string Line = Reply.m_Word + "\t" + Reply.m_Answer;
+		io_write(File, Line.c_str(), Line.size());
+		io_write_newline(File);
+	}
+	io_close(File);
+}
+
+bool CChat::AddAutoReply(const char *pWord, const char *pAnswer)
+{
+	if(pWord[0] == '\0' || pAnswer[0] == '\0' || str_find(pWord, "\t") || (int)m_vAutoReplies.size() >= MAX_AUTO_REPLIES)
+		return false;
+	m_vAutoReplies.push_back({pWord, pAnswer});
+	SaveAutoReplies();
+	return true;
+}
+
+void CChat::RemoveAutoReply(int Index)
+{
+	if(Index < 0 || Index >= (int)m_vAutoReplies.size())
+		return;
+	m_vAutoReplies.erase(m_vAutoReplies.begin() + Index);
+	SaveAutoReplies();
+}
+
+void CChat::AutoReply(int ClientId, int Team, const char *pMessage)
+{
+	// only public and team messages of other players, not whispers or server messages
+	if(!g_Config.m_ClAutoReply || Client()->State() != IClient::STATE_ONLINE || ClientId < 0 || ClientId >= MAX_CLIENTS || Team < 0 || Team > 1 ||
+		ClientId == GameClient()->m_aLocalIds[0] || ClientId == GameClient()->m_aLocalIds[1] || GameClient()->m_aClients[ClientId].m_ChatIgnore)
+		return;
+
+	// am I mentioned? the own name itself does not count as a known word
+	std::string Text = pMessage;
+	bool Mentioned = false;
+	for(int LocalId : GameClient()->m_aLocalIds)
+	{
+		if(LocalId < 0)
+			continue;
+		const char *pName = GameClient()->m_aClients[LocalId].m_aName;
+		if(!LineShouldHighlight(pMessage, pName))
+			continue;
+		Mentioned = true;
+		const char *pHit = str_utf8_find_nocase(Text.c_str(), pName);
+		if(pHit)
+			Text.replace(pHit - Text.c_str(), str_length(pName), " ");
+	}
+	if(!Mentioned)
+		return;
+
+	// pauses, so two auto repliers cannot flood the chat
+	const int64_t Now = time();
+	if(Now - m_LastAnyAutoReply < 2 * time_freq() || Now - m_aLastAutoReply[ClientId] < 10 * time_freq())
+		return;
+
+	for(const CAutoReply &Reply : m_vAutoReplies)
+	{
+		if(!str_utf8_find_nocase(Text.c_str(), Reply.m_Word.c_str()))
+			continue;
+		char aBuf[MAX_CHAT_LENGTH];
+		str_format(aBuf, sizeof(aBuf), "%s: %s", GameClient()->m_aClients[ClientId].m_aName, Reply.m_Answer.c_str());
+		SendChat(Team, aBuf);
+		m_LastAnyAutoReply = m_aLastAutoReply[ClientId] = Now;
+		return;
+	}
 }
 
 bool CChat::OnInput(const IInput::CEvent &Event)
@@ -588,6 +680,7 @@ void CChat::OnMessage(int MsgType, void *pRawMsg)
 		*/
 
 		AddLine(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
+		AutoReply(pMsg->m_ClientId, pMsg->m_Team, pMsg->m_pMessage);
 
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK &&
 			pMsg->m_ClientId == SERVER_MSG)
