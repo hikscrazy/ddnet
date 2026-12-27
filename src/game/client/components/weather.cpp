@@ -80,20 +80,6 @@ void CWeather::UpdateSound()
 	}
 }
 
-bool CWeather::UnderOpenSky(vec2 Pos, vec2 FallDir) const
-{
-	// go back along the way of the drop and look for a block which would have stopped it
-	for(int i = 1; i <= 40; i++)
-	{
-		const vec2 Point = Pos - FallDir * (i * 24.0f);
-		if(Point.y < 0.0f)
-			return true;
-		if(Collision()->CheckPoint(Point.x, Point.y))
-			return false;
-	}
-	return true;
-}
-
 void CWeather::AddSegments(vec2 From, vec2 To, float Width, int Depth)
 {
 	if(Depth == 0)
@@ -140,12 +126,11 @@ void CWeather::DrawLine(vec2 From, vec2 To, float Width)
 
 bool CWeather::HasPuddle(int TileX, int TileY) const
 {
-	// some places of the ground under the open sky collect water
+	// some places of the ground collect water
 	if(Hash(TileX * 7919 + TileY * 104729) > 0.3f)
 		return false;
 	const vec2 Ground(TileX * 32.0f + 16.0f, TileY * 32.0f + 16.0f);
-	return Collision()->CheckPoint(Ground.x, Ground.y) && !Collision()->CheckPoint(Ground.x, Ground.y - 32.0f) &&
-	       UnderOpenSky(Ground - vec2(0.0f, 20.0f), vec2(0.0f, 1.0f));
+	return Collision()->CheckPoint(Ground.x, Ground.y) && !Collision()->CheckPoint(Ground.x, Ground.y - 32.0f);
 }
 
 void CWeather::RenderPuddles(const CScreenRect &World)
@@ -187,7 +172,7 @@ void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
 		const vec2 Pos(
 			Start.x + Wrap(Hash(i * 5) * 4000.0f + Fall * FallDir.x / FallDir.y - Start.x, Width) + Sway,
 			Start.y + Wrap(Hash(i * 5 + 1) * 4000.0f + Fall - Start.y, Height));
-		if(Collision()->CheckPoint(Pos.x, Pos.y) || !UnderOpenSky(Pos, FallDir))
+		if(Collision()->CheckPoint(Pos.x, Pos.y))
 			continue;
 		const float Size = 2.5f + 4.5f * Hash(i * 5 + 4);
 		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.55f + 0.4f * Hash(i));
@@ -222,29 +207,28 @@ void CWeather::RenderSun(const CScreenRect &World)
 	for(int i = First; i <= Last; i++)
 	{
 		const vec2 Top((i + 0.7f * Hash(i + 777)) * Spacing, World.m_TopLeft.y - 20.0f);
-		if(!UnderOpenSky(Top, Dir))
-			continue;
-		float Length = 0.0f;
-		bool Hit = false;
-		while(Length < Height * 1.6f && !Hit)
-		{
-			Length += 8.0f;
-			const vec2 Point = Top + Dir * Length;
-			Hit = Collision()->CheckPoint(Point.x, Point.y);
-		}
+		const float Length = Height * 1.6f;
 		const vec2 End = Top + Dir * Length;
 		const float Pulse = 0.75f + 0.25f * std::sin(Now * (0.4f + Hash(i)) + i);
 		const float BeamWidth = 22.0f + 44.0f * Hash(i + 31);
 		Graphics()->SetColor4(Color.WithAlpha(0.36f * Strength * Pulse), Color.WithAlpha(0.36f * Strength * Pulse), Color.WithAlpha(0.14f * Strength * Pulse), Color.WithAlpha(0.14f * Strength * Pulse));
 		const IGraphics::CFreeformItem Beam(Top - Side * BeamWidth * 0.5f, Top + Side * BeamWidth * 0.5f, End - Side * BeamWidth, End + Side * BeamWidth);
 		Graphics()->QuadsDrawFreeform(&Beam, 1);
-		// the light bounces off the surface
-		if(Hit && Reflect > 0.0f)
+
+		// the light bounces off the floors
+		bool WasSolid = true;
+		for(float Distance = 0.0f; Reflect > 0.0f && Distance < Length; Distance += 8.0f)
 		{
-			const vec2 Back = End + vec2(Dir.x, -Dir.y) * (40.0f + 90.0f * Reflect);
-			Graphics()->SetColor4(Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
-			const IGraphics::CFreeformItem Bounce(End - vec2(6.0f, 0.0f), End + vec2(6.0f, 0.0f), Back - vec2(16.0f, 0.0f), Back + vec2(16.0f, 0.0f));
-			Graphics()->QuadsDrawFreeform(&Bounce, 1);
+			const vec2 Point = Top + Dir * Distance;
+			const bool Solid = Collision()->CheckPoint(Point.x, Point.y);
+			if(Solid && !WasSolid)
+			{
+				const vec2 Back = Point + vec2(Dir.x, -Dir.y) * (40.0f + 90.0f * Reflect);
+				Graphics()->SetColor4(Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
+				const IGraphics::CFreeformItem Bounce(Point - vec2(6.0f, 0.0f), Point + vec2(6.0f, 0.0f), Back - vec2(16.0f, 0.0f), Back + vec2(16.0f, 0.0f));
+				Graphics()->QuadsDrawFreeform(&Bounce, 1);
+			}
+			WasSolid = Solid;
 		}
 	}
 
@@ -254,7 +238,7 @@ void CWeather::RenderSun(const CScreenRect &World)
 		for(int x = (int)(World.m_TopLeft.x / 32.0f); x * 32.0f < World.m_BottomRight.x; x++)
 		{
 			const float Left = x * 32.0f, Top = y * 32.0f;
-			if(!Collision()->CheckPoint(Left + 16.0f, Top + 16.0f) || Collision()->CheckPoint(Left + 16.0f, Top - 16.0f) || !UnderOpenSky(vec2(Left + 16.0f, Top - 3.0f), Dir))
+			if(!Collision()->CheckPoint(Left + 16.0f, Top + 16.0f) || Collision()->CheckPoint(Left + 16.0f, Top - 16.0f))
 				continue;
 			const float Glint = 0.6f + 0.4f * std::sin(Now * 1.7f + Hash(x * 31 + y) * 20.0f);
 			Graphics()->SetColor(Color.WithAlpha(Strength * Reflect * Glint));
@@ -264,7 +248,7 @@ void CWeather::RenderSun(const CScreenRect &World)
 
 	// flare on the side of the own tee which faces the sun
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
-	if(GameClient()->m_Snap.m_pLocalCharacter && Reflect > 0.0f && UnderOpenSky(Tee - Dir * 18.0f, Dir))
+	if(GameClient()->m_Snap.m_pLocalCharacter && Reflect > 0.0f)
 	{
 		const vec2 Spot = Tee - Dir * 17.0f;
 		for(int i = 0; i < 8; i++)
@@ -319,7 +303,7 @@ void CWeather::OnRender()
 	// the own tee gets wet in the rain and needs 5 seconds to dry
 	const bool HasTee = GameClient()->m_Snap.m_pLocalCharacter != nullptr;
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
-	const bool InRain = HasTee && m_Intensity > 0.2f && UnderOpenSky(Tee, FallDir);
+	const bool InRain = HasTee && m_Intensity > 0.2f;
 	m_Wetness = std::clamp(m_Wetness + (InRain ? Delta * 0.4f * m_Intensity : -Delta / 5.0f), 0.0f, 1.0f);
 
 	RenderSun(World);
@@ -361,7 +345,7 @@ void CWeather::OnRender()
 			const vec2 Pos(
 				Start.x + Wrap(Hash(i * 3) * 4000.0f + Fall * FallDir.x - Start.x, Width),
 				Start.y + Wrap(Hash(i * 3 + 1) * 4000.0f + Fall * FallDir.y - Start.y, Height));
-			if(Collision()->CheckPoint(Pos.x, Pos.y) || !UnderOpenSky(Pos, FallDir))
+			if(Collision()->CheckPoint(Pos.x, Pos.y))
 				continue;
 			Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.5f + 0.35f * Hash(i));
 			DrawLine(Pos - FallDir * (22.0f + 14.0f * m_Intensity), Pos, 2.4f);

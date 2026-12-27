@@ -38,7 +38,6 @@ class CWeather : public CComponent
 	bool m_WasFrozen = false;
 	int m_FrozenClientId = -1;
 
-	bool UnderOpenSky(vec2 Pos, vec2 FallDir) const;
 	void Strike(vec2 Top, vec2 Target);
 	void AddSegments(vec2 From, vec2 To, float Width, int Depth);
 	void DrawLine(vec2 From, vec2 To, float Width);
