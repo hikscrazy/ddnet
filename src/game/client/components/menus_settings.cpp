@@ -261,6 +261,8 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(DoButton_Menu(&s_StopButton, "Стоп", 0, &Button))
 			Music.Stop();
 		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClMusicVolume, &g_Config.m_ClMusicVolume, &Option, "Громкость музыки", 0, 100);
+		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClMusicPlayer, "Плеер сверху экрана в игре", g_Config.m_ClMusicPlayer, &Option))
 			g_Config.m_ClMusicPlayer ^= 1;
 		if(Music.Tracks().empty())

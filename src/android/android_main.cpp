@@ -400,6 +400,13 @@ void AndroidMusicStop()
 	});
 }
 
+void AndroidMusicVolume(int Percent)
+{
+	WithActivity("musicVolume", "(I)V", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		pEnv->CallVoidMethod(Activity, Method, (jint)Percent);
+	});
+}
+
 bool AndroidMusicFinished()
 {
 	bool Result = false;

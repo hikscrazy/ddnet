@@ -14,6 +14,7 @@ class CMusicPlayer : public CComponent
 {
 	std::vector<std::string> m_vTracks; // in the order of playing
 	int m_Current = -1;
+	int m_Volume = -1; // last one which was set
 	bool m_Paused = false;
 	std::vector<IInput::CTouchFinger> m_vHeldFingers; // started on the player
 	std::vector<IInput::CTouchFinger> m_vSeenFingers; // down in the last frame

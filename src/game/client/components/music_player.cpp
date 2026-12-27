@@ -161,6 +161,11 @@ void CMusicPlayer::Move(int Index, int Direction)
 void CMusicPlayer::OnUpdate()
 {
 #if defined(CONF_PLATFORM_ANDROID)
+	if(m_Volume != g_Config.m_ClMusicVolume)
+	{
+		m_Volume = g_Config.m_ClMusicVolume;
+		AndroidMusicVolume(m_Volume);
+	}
 	// the next track in the list starts when one ends
 	if(m_Current >= 0 && !m_Paused && AndroidMusicFinished())
 		Skip(1);

@@ -87,6 +87,7 @@ std::vector<std::string> AndroidMusicList();
 void AndroidMusicPlay(const char *pName);
 void AndroidMusicPause(bool Paused);
 void AndroidMusicStop();
+void AndroidMusicVolume(int Percent);
 bool AndroidMusicFinished();
 
 #endif // ANDROID_ANDROID_MAIN_H

@@ -80,6 +80,7 @@ public class ClientActivity extends SDLActivity {
 	private MediaPlayer musicPlayer = null;
 	private volatile boolean musicEnded = false;
 	private boolean musicPausedByApp = false;
+	private float musicVolumeLevel = 0.49f;
 
 	private File musicFolder() {
 		File folder = new File(Environment.getExternalStorageDirectory(), "HIKclient");
@@ -133,6 +134,7 @@ public class ClientActivity extends SDLActivity {
 			musicPlayer.setDataSource(new File(musicFolder(), name).getAbsolutePath());
 			musicPlayer.setOnCompletionListener(player -> musicEnded = true);
 			musicPlayer.prepare();
+			musicPlayer.setVolume(musicVolumeLevel, musicVolumeLevel);
 			musicPlayer.start();
 		} catch(Exception e) {
 			// broken file, it is not skipped automatically to avoid an endless loop
@@ -148,6 +150,15 @@ public class ClientActivity extends SDLActivity {
 			musicPlayer.pause();
 		} else {
 			musicPlayer.start();
+		}
+	}
+
+	public synchronized void musicVolume(int percent) {
+		// squared, so the slider feels even to the ear
+		float level = percent / 100.0f;
+		musicVolumeLevel = level * level;
+		if(musicPlayer != null) {
+			musicPlayer.setVolume(musicVolumeLevel, musicVolumeLevel);
 		}
 	}
 
