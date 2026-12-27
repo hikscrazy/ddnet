@@ -404,9 +404,6 @@ void CCamera::OnRender()
 
 	// demo always count as spectating
 	m_WasSpectating = GameClient()->m_Snap.m_SpecInfo.m_Active;
-
-	// only for this frame, the center is computed again in the next one
-	m_Center += GameClient()->m_Weather.ShakeOffset();
 }
 
 void CCamera::OnConsoleInit()

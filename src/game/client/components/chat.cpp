@@ -1374,14 +1374,15 @@ void CChat::RenderBubbles()
 {
 	if(!g_Config.m_ClChatBubbles || !g_Config.m_ClShowChat)
 		return;
-	const float FontSize = 18.0f, MaxWidth = 260.0f;
+	const float FontSize = g_Config.m_ClBubbleSize, MaxWidth = g_Config.m_ClBubbleWidth;
+	const float Opacity = g_Config.m_ClBubbleOpacity / 100.0f;
 	const int64_t Now = time();
 	bool aShown[MAX_CLIENTS] = {false};
 	// newest messages first, one per player
 	for(int i = 0; i < MAX_LINES; i++)
 	{
 		const CLine &Line = m_aLines[((m_CurrentLine - i) + MAX_LINES) % MAX_LINES];
-		if(!Line.m_Initialized || Now > Line.m_Time + 6 * time_freq())
+		if(!Line.m_Initialized || Now > Line.m_Time + g_Config.m_ClBubbleTime * time_freq())
 			break;
 		const int Id = Line.m_ClientId;
 		if(Id < 0 || Id >= MAX_CLIENTS || aShown[Id] || Line.m_Whisper || !GameClient()->m_Snap.m_aCharacters[Id].m_Active)
@@ -1389,10 +1390,17 @@ void CChat::RenderBubbles()
 		aShown[Id] = true;
 		const vec2 Pos = GameClient()->m_aClients[Id].m_RenderPos;
 		const bool Mine = Id == GameClient()->m_aLocalIds[0] || Id == GameClient()->m_aLocalIds[1];
+		if(Mine && !g_Config.m_ClBubbleOwn)
+			continue;
 		const STextBoundingBox Box = TextRender()->TextBoundingBox(FontSize, Line.m_aText, -1, MaxWidth);
-		const CUIRect Bubble = {Pos.x - Box.m_W / 2.0f - 8.0f, Pos.y - 90.0f - Box.m_H, Box.m_W + 16.0f, Box.m_H + 8.0f};
-		Bubble.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 8.0f);
+		const CUIRect Bubble = {Pos.x - Box.m_W / 2.0f - 8.0f, Pos.y - g_Config.m_ClBubbleHeight - Box.m_H, Box.m_W + 16.0f, Box.m_H + 8.0f};
+		Bubble.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, Opacity * g_Config.m_ClBubbleBackground / 100.0f), IGraphics::CORNER_ALL, 8.0f);
+		const ColorRGBA OutlineColor = TextRender()->GetTextOutlineColor();
+		TextRender()->TextColor(TextRender()->DefaultTextColor().WithAlpha(Opacity));
+		TextRender()->TextOutlineColor(OutlineColor.WithMultipliedAlpha(Opacity));
 		TextRender()->Text(Bubble.x + 8.0f, Bubble.y + 4.0f, FontSize, Line.m_aText, MaxWidth);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+		TextRender()->TextOutlineColor(OutlineColor);
 	}
 }
 

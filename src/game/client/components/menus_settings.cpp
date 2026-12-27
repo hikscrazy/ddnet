@@ -78,22 +78,22 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		};
 
 		int &s_Weather = s_ClientWeatherPage;
-		static CButtonContainer s_aWeatherButtons[4];
-		const char *apWeather[4] = {"Дождь", "Снег", "Солнце", "Молния"};
-		const auto &&Choice = [&](CButtonContainer *pButtons, const char **ppNames, int *pValue) {
+		static CButtonContainer s_aWeatherButtons[5];
+		const char *apWeather[5] = {"Дождь", "Снег", "Солнце", "Молния", "Туман"};
+		const auto &&Choice = [&](CButtonContainer *pButtons, const char **ppNames, int *pValue, int Num = 4) {
 			Row();
 			int Chosen = -1;
 			CUIRect Rest = Option;
-			for(int i = 0; i < 4; i++)
+			for(int i = 0; i < Num; i++)
 			{
-				Rest.VSplitLeft(Option.w / 4.0f, &Button, &Rest);
+				Rest.VSplitLeft(Option.w / Num, &Button, &Rest);
 				Button.VMargin(3.0f, &Button);
 				if(DoButton_Menu(&pButtons[i], ppNames[i], *pValue == i, &Button))
 					Chosen = *pValue = i;
 			}
 			return Chosen;
 		};
-		Choice(s_aWeatherButtons, apWeather, &s_Weather);
+		Choice(s_aWeatherButtons, apWeather, &s_Weather, 5);
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
 
 		if(s_Weather == 0)
@@ -107,7 +107,6 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			Slider(&g_Config.m_ClRainVolume, "Громкость дождя", 0, 100);
 			CheckBox(&g_Config.m_ClPuddles, "Лужи");
 			CheckBox(&g_Config.m_ClRainLightning, "Случайные молнии во время дождя");
-			CheckBox(&g_Config.m_ClStorm, "Гроза (иногда во время дождя)");
 		}
 		else if(s_Weather == 1)
 		{
@@ -123,6 +122,13 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			Slider(&g_Config.m_ClSunRays, "Количество лучей", 1, 10);
 			Slider(&g_Config.m_ClSunHue, "Цвет", 0, 360);
 			Slider(&g_Config.m_ClSunReflect, "Отсветы", 0, 100);
+		}
+		else if(s_Weather == 4)
+		{
+			Slider(&g_Config.m_ClFogOpacity, "Густота тумана (0 = выкл)", 0, 100);
+			Slider(&g_Config.m_ClFogDistance, "Дальность видимости", 0, 30);
+			Slider(&g_Config.m_ClFogSoftness, "Плавность края", 1, 30);
+			CheckBox(&g_Config.m_ClFogRainOnly, "Только во время дождя");
 		}
 		else
 		{
@@ -320,8 +326,22 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
 			g_Config.m_ClChatBubbles ^= 1;
 		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClLightningKill, "Молния может убить (3% на удар)", g_Config.m_ClLightningKill, &Option))
-			g_Config.m_ClLightningKill ^= 1;
+		Ui()->DoScrollbarOption(&g_Config.m_ClLightningKillChance, &g_Config.m_ClLightningKillChance, &Option, "Шанс, что молния убьёт, %", 0, 100);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleSize, &g_Config.m_ClBubbleSize, &Option, "Чат: размер текста", 10, 36);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleTime, &g_Config.m_ClBubbleTime, &Option, "Чат: время показа, сек", 2, 30);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleWidth, &g_Config.m_ClBubbleWidth, &Option, "Чат: ширина", 120, 500);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleHeight, &g_Config.m_ClBubbleHeight, &Option, "Чат: высота над игроком", 40, 200);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleOpacity, &g_Config.m_ClBubbleOpacity, &Option, "Чат: непрозрачность", 10, 100);
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleBackground, &g_Config.m_ClBubbleBackground, &Option, "Чат: темнота фона", 0, 100);
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClBubbleOwn, "Чат: показывать мои сообщения", g_Config.m_ClBubbleOwn, &Option))
+			g_Config.m_ClBubbleOwn ^= 1;
 	}
 }
 

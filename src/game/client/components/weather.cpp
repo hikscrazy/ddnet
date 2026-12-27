@@ -51,24 +51,13 @@ void CWeather::OnReset()
 	m_vRain.clear();
 	m_vSnowFlakes.clear();
 	m_vSplashes.clear();
-	m_Storm = false;
-	m_StormChange = 0.0f;
-	m_StormLevel = 0.0f;
+	m_FogLevel = 0.0f;
 	m_vReachable.clear();
 }
 
 void CWeather::OnMapLoad()
 {
 	m_vReachable.clear();
-}
-
-vec2 CWeather::ShakeOffset() const
-{
-	const float Age = Client()->LocalTime() - m_BoltTime;
-	if(!g_Config.m_ClStorm || Age < 0.0f || Age >= 0.6f)
-		return vec2(0.0f, 0.0f);
-	const float Power = (1.0f - Age / 0.6f) * (6.0f + 2.0f * g_Config.m_ClLightningStrength);
-	return vec2(std::sin(Age * 90.0f), std::cos(Age * 73.0f)) * Power;
 }
 
 // flood fill from the tee over all open tiles, done again only when the tee
@@ -432,6 +421,42 @@ void CWeather::PlayTabSound()
 		Sound()->Play(CSounds::CHN_GUI, m_TabSample, 0, 0.8f);
 }
 
+void CWeather::RenderFog(const CScreenRect &World, float Delta)
+{
+	const bool Active = g_Config.m_ClFogOpacity > 0 && (!g_Config.m_ClFogRainOnly || m_Intensity > 0.2f);
+	m_FogLevel = std::clamp(m_FogLevel + (Active ? Delta : -Delta) * 0.5f, 0.0f, 1.0f);
+	const float Alpha = m_FogLevel * g_Config.m_ClFogOpacity / 100.0f;
+	if(Alpha <= 0.0f)
+		return;
+
+	// clear around the middle of the screen, then fading into white
+	const vec2 Center = (World.m_TopLeft + World.m_BottomRight) / 2.0f;
+	const float Clear = g_Config.m_ClFogDistance * 32.0f;
+	const float Full = Clear + g_Config.m_ClFogSoftness * 32.0f;
+	const float Far = std::max(length(World.m_BottomRight - World.m_TopLeft), Full) + 100.0f;
+	const ColorRGBA White(0.93f, 0.94f, 0.96f, Alpha);
+	const ColorRGBA None = White.WithAlpha(0.0f);
+
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	constexpr int SEGMENTS = 64;
+	for(int i = 0; i < SEGMENTS; i++)
+	{
+		const vec2 From = direction(2.0f * pi * i / SEGMENTS);
+		const vec2 To = direction(2.0f * pi * (i + 1) / SEGMENTS);
+		const auto &&Ring = [&](float Inner, float Outer, ColorRGBA InnerColor, ColorRGBA OuterColor) {
+			Graphics()->SetColor4(InnerColor, InnerColor, OuterColor, OuterColor);
+			const vec2 A = Center + From * Inner, B = Center + To * Inner;
+			const vec2 D = Center + From * Outer, E = Center + To * Outer;
+			const IGraphics::CFreeformItem Item(A.x, A.y, B.x, B.y, D.x, D.y, E.x, E.y);
+			Graphics()->QuadsDrawFreeform(&Item, 1);
+		};
+		Ring(Clear, Full, None, White);
+		Ring(Full, Far, White, White);
+	}
+	Graphics()->QuadsEnd();
+}
+
 void CWeather::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -473,21 +498,6 @@ void CWeather::OnRender()
 	UpdateShelter(World);
 	const bool InRain = HasTee && m_Intensity > 0.2f && !Sheltered(Tee);
 
-	// thunderstorms come and go while it rains
-	const bool Raining = m_Intensity > 0.5f;
-	if(!g_Config.m_ClStorm || !Raining)
-	{
-		m_Storm = false;
-		m_StormChange = Now + 10.0f + random_float() * 30.0f;
-	}
-	else if(Now > m_StormChange)
-	{
-		m_Storm = !m_Storm;
-		m_StormChange = Now + (m_Storm ? 40.0f + random_float() * 40.0f : 30.0f + random_float() * 60.0f);
-		if(m_Storm)
-			m_NextRandomBolt = Now + 3.0f;
-	}
-	m_StormLevel = std::clamp(m_StormLevel + (m_Storm ? Delta : -Delta) * 0.25f, 0.0f, 1.0f);
 	m_Wetness = std::clamp(m_Wetness + (InRain ? Delta * 0.4f * m_Intensity : -Delta / 5.0f), 0.0f, 1.0f);
 
 	RenderSun(World);
@@ -552,14 +562,17 @@ void CWeather::OnRender()
 	}
 	Graphics()->QuadsEnd();
 
+	// before the lightning, so that it shines through
+	RenderFog(World, Delta);
+
 	// random lightning into a block while it rains
-	if((g_Config.m_ClRainLightning || m_Storm) && m_Intensity > 0.5f)
+	if(g_Config.m_ClRainLightning && m_Intensity > 0.5f)
 	{
 		if(Now > m_NextRandomBolt)
 		{
-			// with a chance of 3% the lightning hits the own tee
-			const bool HitsTee = m_NextRandomBolt > 0.0f && g_Config.m_ClLightningKill && HasTee &&
-					     Client()->State() == IClient::STATE_ONLINE && random_float() < 0.03f;
+			// the lightning hits the own tee with the chosen chance
+			const bool HitsTee = m_NextRandomBolt > 0.0f && HasTee &&
+					     Client()->State() == IClient::STATE_ONLINE && random_float() * 100.0f < g_Config.m_ClLightningKillChance;
 			if(HitsTee)
 			{
 				Strike(vec2(Tee.x + (random_float() - 0.5f) * 200.0f, World.m_TopLeft.y - 50.0f), Tee);
@@ -579,7 +592,7 @@ void CWeather::OnRender()
 					break;
 				}
 			}
-			m_NextRandomBolt = Now + (m_Storm ? 4.0f + random_float() * 8.0f : 5.0f + random_float() * 18.0f);
+			m_NextRandomBolt = Now + 5.0f + random_float() * 18.0f;
 		}
 	}
 
@@ -611,18 +624,6 @@ void CWeather::OnRender()
 
 void CWeather::RenderFlash(float Width, float Height)
 {
-	// the upper part of the screen gets dark in a thunderstorm
-	if(m_StormLevel > 0.01f)
-	{
-		const ColorRGBA Dark(0.0f, 0.0f, 0.05f, 0.85f * m_StormLevel);
-		Graphics()->TextureClear();
-		Graphics()->QuadsBegin();
-		Graphics()->SetColor4(Dark, Dark, Dark.WithAlpha(0.0f), Dark.WithAlpha(0.0f));
-		const IGraphics::CQuadItem Sky(0.0f, 0.0f, Width, Height * 0.55f);
-		Graphics()->QuadsDrawTL(&Sky, 1);
-		Graphics()->QuadsEnd();
-	}
-
 	const float Age = Client()->LocalTime() - m_BoltTime;
 	if(Age < 0.0f || Age >= BOLT_DURATION || g_Config.m_ClLightningFlash <= 0)
 		return;
