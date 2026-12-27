@@ -31,7 +31,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	static int s_Page = 0;
 	static CButtonContainer s_aPageButtons[7];
-	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Лишнее", "Погода"};
+	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Доп.", "Погода"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
@@ -54,9 +54,6 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
-		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
-			g_Config.m_ClChatBubbles ^= 1;
 	}
 	else if(s_Page == 1)
 	{
@@ -178,6 +175,9 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
 			g_Config.m_ClLocalAutoFire ^= 1;
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
+			g_Config.m_ClChatBubbles ^= 1;
 	}
 	else
 	{

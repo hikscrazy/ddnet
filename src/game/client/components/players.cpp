@@ -868,9 +868,9 @@ void CPlayers::RenderPlayer(
 	{
 		const float Wet = GameClient()->m_Weather.Wetness();
 		const auto &&Soak = [Wet](ColorRGBA &Color) {
-			Color.r *= 1.0f - 0.4f * Wet;
-			Color.g *= 1.0f - 0.25f * Wet;
-			Color.b *= 1.0f - 0.05f * Wet;
+			Color.r *= 1.0f - 0.65f * Wet;
+			Color.g *= 1.0f - 0.45f * Wet;
+			Color.b *= 1.0f - 0.1f * Wet;
 		};
 		Soak(RenderInfo.m_ColorBody);
 		Soak(RenderInfo.m_ColorFeet);

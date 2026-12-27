@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <cmath>
 
-static constexpr float BOLT_DURATION = 0.6f;
+static constexpr float BOLT_DURATION = 0.9f;
 
 // cheap deterministic pseudo random number in [0, 1)
 static float Hash(int Value)
@@ -116,7 +116,7 @@ void CWeather::Strike(vec2 Top, vec2 Target)
 {
 	m_vBolt.clear();
 	m_vBoltWidth.clear();
-	AddSegments(Top, Target, 1.0f + g_Config.m_ClLightningStrength * 1.3f, 5);
+	AddSegments(Top, Target, 2.0f + g_Config.m_ClLightningStrength * 2.2f, 5);
 	m_BoltTime = Client()->LocalTime();
 	if(g_Config.m_SndEnable && m_ThunderSample >= 0)
 		Sound()->Play(CSounds::CHN_GLOBAL, m_ThunderSample, 0, 0.3f + g_Config.m_ClLightningStrength * 0.07f);
@@ -158,9 +158,9 @@ void CWeather::RenderPuddles(const CScreenRect &World)
 		{
 			if(!HasPuddle(x, y))
 				continue;
-			const float Half = 8.0f + 8.0f * m_PuddleLevel;
+			const float Half = 11.0f + 11.0f * m_PuddleLevel;
 			const float Middle = x * 32.0f + 16.0f, Top = y * 32.0f;
-			Graphics()->SetColor(0.35f, 0.6f, 0.95f, 0.75f * m_PuddleLevel);
+			Graphics()->SetColor(0.35f, 0.6f, 0.95f, 0.95f * m_PuddleLevel);
 			const IGraphics::CFreeformItem Water(Middle - Half + 5.0f, Top - 3.0f, Middle + Half - 5.0f, Top - 3.0f, Middle - Half, Top + 3.0f, Middle + Half, Top + 3.0f);
 			Graphics()->QuadsDrawFreeform(&Water, 1);
 			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.5f * m_PuddleLevel);
@@ -180,7 +180,7 @@ void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
 	const float Height = World.m_BottomRight.y - World.m_TopLeft.y + 200.0f;
 	const vec2 Start = World.m_TopLeft - vec2(100.0f, 100.0f);
 	const float Now = Client()->LocalTime();
-	for(int i = 0; i < (int)(m_Snow * m_Snow * 55.0f + m_Snow * 60.0f); i++)
+	for(int i = 0; i < (int)(m_Snow * m_Snow * 100.0f + m_Snow * 120.0f); i++)
 	{
 		const float Fall = m_SnowFall * (0.7f + 0.6f * Hash(i * 5 + 2));
 		const float Sway = std::sin(Now * (0.8f + Hash(i * 5 + 3)) + i) * 14.0f;
@@ -189,7 +189,7 @@ void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
 			Start.y + Wrap(Hash(i * 5 + 1) * 4000.0f + Fall - Start.y, Height));
 		if(Collision()->CheckPoint(Pos.x, Pos.y) || !UnderOpenSky(Pos, FallDir))
 			continue;
-		const float Size = 1.5f + 3.0f * Hash(i * 5 + 4);
+		const float Size = 2.5f + 4.5f * Hash(i * 5 + 4);
 		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.55f + 0.4f * Hash(i));
 		const IGraphics::CFreeformItem Flake(Pos.x, Pos.y - Size, Pos.x + Size, Pos.y, Pos.x - Size, Pos.y, Pos.x, Pos.y + Size);
 		Graphics()->QuadsDrawFreeform(&Flake, 1);
@@ -234,15 +234,15 @@ void CWeather::RenderSun(const CScreenRect &World)
 		}
 		const vec2 End = Top + Dir * Length;
 		const float Pulse = 0.75f + 0.25f * std::sin(Now * (0.4f + Hash(i)) + i);
-		const float BeamWidth = 14.0f + 30.0f * Hash(i + 31);
-		Graphics()->SetColor4(Color.WithAlpha(0.2f * Strength * Pulse), Color.WithAlpha(0.2f * Strength * Pulse), Color.WithAlpha(0.06f * Strength * Pulse), Color.WithAlpha(0.06f * Strength * Pulse));
+		const float BeamWidth = 22.0f + 44.0f * Hash(i + 31);
+		Graphics()->SetColor4(Color.WithAlpha(0.36f * Strength * Pulse), Color.WithAlpha(0.36f * Strength * Pulse), Color.WithAlpha(0.14f * Strength * Pulse), Color.WithAlpha(0.14f * Strength * Pulse));
 		const IGraphics::CFreeformItem Beam(Top - Side * BeamWidth * 0.5f, Top + Side * BeamWidth * 0.5f, End - Side * BeamWidth, End + Side * BeamWidth);
 		Graphics()->QuadsDrawFreeform(&Beam, 1);
 		// the light bounces off the surface
 		if(Hit && Reflect > 0.0f)
 		{
 			const vec2 Back = End + vec2(Dir.x, -Dir.y) * (40.0f + 90.0f * Reflect);
-			Graphics()->SetColor4(Color.WithAlpha(0.35f * Strength * Reflect), Color.WithAlpha(0.35f * Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
+			Graphics()->SetColor4(Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.65f * Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
 			const IGraphics::CFreeformItem Bounce(End - vec2(6.0f, 0.0f), End + vec2(6.0f, 0.0f), Back - vec2(16.0f, 0.0f), Back + vec2(16.0f, 0.0f));
 			Graphics()->QuadsDrawFreeform(&Bounce, 1);
 		}
@@ -257,8 +257,8 @@ void CWeather::RenderSun(const CScreenRect &World)
 			if(!Collision()->CheckPoint(Left + 16.0f, Top + 16.0f) || Collision()->CheckPoint(Left + 16.0f, Top - 16.0f) || !UnderOpenSky(vec2(Left + 16.0f, Top - 3.0f), Dir))
 				continue;
 			const float Glint = 0.6f + 0.4f * std::sin(Now * 1.7f + Hash(x * 31 + y) * 20.0f);
-			Graphics()->SetColor(Color.WithAlpha(0.8f * Strength * Reflect * Glint));
-			DrawLine(vec2(Left, Top + 1.5f), vec2(Left + 32.0f, Top + 1.5f), 3.0f);
+			Graphics()->SetColor(Color.WithAlpha(Strength * Reflect * Glint));
+			DrawLine(vec2(Left, Top + 2.0f), vec2(Left + 32.0f, Top + 2.0f), 5.0f);
 		}
 	}
 
@@ -270,9 +270,9 @@ void CWeather::RenderSun(const CScreenRect &World)
 		for(int i = 0; i < 8; i++)
 		{
 			const float a = i * pi / 4.0f + Now * 0.3f;
-			const float Length = (i % 2 == 0 ? 34.0f : 18.0f) * (0.85f + 0.15f * std::sin(Now * 3.0f + i));
+			const float Length = (i % 2 == 0 ? 62.0f : 32.0f) * (0.85f + 0.15f * std::sin(Now * 3.0f + i));
 			const vec2 Ray(std::cos(a), std::sin(a));
-			const vec2 Edge(-Ray.y * 2.5f, Ray.x * 2.5f);
+			const vec2 Edge(-Ray.y * 4.0f, Ray.x * 4.0f);
 			Graphics()->SetColor4(Color.WithAlpha(Strength * Reflect), Color.WithAlpha(Strength * Reflect), Color.WithAlpha(0.0f), Color.WithAlpha(0.0f));
 			const IGraphics::CFreeformItem Flare(Spot - Edge, Spot + Edge, Spot + Ray * Length, Spot + Ray * Length);
 			Graphics()->QuadsDrawFreeform(&Flare, 1);
@@ -353,7 +353,7 @@ void CWeather::OnRender()
 
 	if(m_Intensity > 0.01f)
 	{
-		const float Count = m_Intensity <= 1.0f ? 140.0f * m_Intensity : (m_Intensity <= 2.0f ? 140.0f + 220.0f * (m_Intensity - 1.0f) : 360.0f + 440.0f * (m_Intensity - 2.0f));
+		const float Count = m_Intensity <= 1.0f ? 220.0f * m_Intensity : (m_Intensity <= 2.0f ? 220.0f + 380.0f * (m_Intensity - 1.0f) : 600.0f + 700.0f * (m_Intensity - 2.0f));
 		const vec2 Start = World.m_TopLeft - vec2(100.0f, 100.0f);
 		for(int i = 0; i < (int)Count; i++)
 		{
@@ -363,8 +363,8 @@ void CWeather::OnRender()
 				Start.y + Wrap(Hash(i * 3 + 1) * 4000.0f + Fall * FallDir.y - Start.y, Height));
 			if(Collision()->CheckPoint(Pos.x, Pos.y) || !UnderOpenSky(Pos, FallDir))
 				continue;
-			Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.3f + 0.3f * Hash(i));
-			DrawLine(Pos - FallDir * (16.0f + 8.0f * m_Intensity), Pos, 1.6f);
+			Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.5f + 0.35f * Hash(i));
+			DrawLine(Pos - FallDir * (22.0f + 14.0f * m_Intensity), Pos, 2.4f);
 			// splash on the ground
 			const vec2 Ground = Pos + FallDir * 14.0f;
 			if(Collision()->CheckPoint(Ground.x, Ground.y))
@@ -379,7 +379,7 @@ void CWeather::OnRender()
 	if(HasTee && m_Wetness > 0.02f)
 	{
 		Graphics()->SetColor(0.45f, 0.7f, 1.0f, 0.9f * m_Wetness);
-		for(int i = 0; i < 6; i++)
+		for(int i = 0; i < 12; i++)
 		{
 			const float Progress = Wrap(Now * (0.8f + Hash(i + 50)) + Hash(i + 90), 1.0f);
 			const vec2 Drop = Tee + vec2((Hash(i + 10) - 0.5f) * 30.0f, -12.0f + Progress * 30.0f);
@@ -434,7 +434,7 @@ void CWeather::OnRender()
 		{
 			const auto &[From, To] = m_vBolt[i];
 			Graphics()->SetColor(BoltColor(Alpha * 0.18f));
-			DrawLine(From, To, m_vBoltWidth[i] * 5.0f);
+			DrawLine(From, To, m_vBoltWidth[i] * 7.0f);
 			Graphics()->SetColor(BoltColor(Alpha * 0.8f));
 			DrawLine(From, To, m_vBoltWidth[i] * 1.8f);
 			Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
@@ -456,7 +456,7 @@ void CWeather::RenderFlash(float Width, float Height)
 	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClLightningHue / 360.0f, 1.0f, 0.88f));
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
-	Graphics()->SetColor(Color.WithAlpha(Fade * Fade * g_Config.m_ClLightningFlash / 100.0f));
+	Graphics()->SetColor(Color.WithAlpha(std::min(Fade * 1.3f, 1.0f) * g_Config.m_ClLightningFlash / 100.0f));
 	const IGraphics::CQuadItem Quad(0.0f, 0.0f, Width, Height);
 	Graphics()->QuadsDrawTL(&Quad, 1);
 	Graphics()->QuadsEnd();
