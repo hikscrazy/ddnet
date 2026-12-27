@@ -1182,7 +1182,7 @@ void CChat::HandleTouch(float Width, float InputTop)
 
 	// all buttons sit in the bottom right corner
 	const float ButtonTop = std::min(InputTop, 300.0f - ButtonHeight - 2.0f);
-	const CUIRect TabButton = {Width - ButtonWidth - 4.0f, ButtonTop, ButtonWidth, ButtonHeight};
+	const CUIRect TabButton = {Width - 3.0f * ButtonWidth - 16.0f, ButtonTop, ButtonWidth, ButtonHeight};
 	DrawButton(TabButton, "tab");
 
 	// buttons of the selected message
@@ -1194,8 +1194,8 @@ void CChat::HandleTouch(float Width, float InputTop)
 			continue;
 		const CUIRect &Rect = m_aShownLines[i].m_Rect;
 		Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.2f), IGraphics::CORNER_ALL, 3.0f);
-		CopyButton = {TabButton.x - ButtonWidth - 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
-		ReplyButton = {CopyButton.x - ButtonWidth - 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
+		CopyButton = {TabButton.x + ButtonWidth + 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
+		ReplyButton = {CopyButton.x + ButtonWidth + 6.0f, ButtonTop, ButtonWidth, ButtonHeight};
 		DrawButton(ReplyButton, "reply");
 		DrawButton(CopyButton, "copy");
 	}

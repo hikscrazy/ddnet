@@ -9,9 +9,11 @@
 class CColonization : public CComponent
 {
 	IGraphics::CTextureHandle m_Cat;
+	IGraphics::CTextureHandle m_Badge;
 
 public:
 	IGraphics::CTextureHandle CatTexture() const { return m_Cat; }
+	IGraphics::CTextureHandle BadgeTexture() const { return m_Badge; }
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnRender() override;

@@ -30,6 +30,7 @@ public:
 	bool m_ShowName;
 	char m_aName[std::max((size_t)MAX_NAME_LENGTH, (size_t)protocol7::MAX_NAME_ARRAY_SIZE)];
 	bool m_ShowFriendMark;
+	bool m_ShowCatIcon = false;
 	bool m_ShowClientId;
 	int m_ClientId;
 	float m_FontSizeClientId;
@@ -474,6 +475,33 @@ public:
 		CNamePlatePartText(This) {}
 };
 
+// round cat icon of this client, a part of the name line, so it always sits right next to the name
+class CNamePlatePartCatIcon : public CNamePlatePart
+{
+private:
+	float m_Alpha = 1.0f;
+
+public:
+	void Update(CGameClient &This, const CNamePlateData &Data) override
+	{
+		m_Visible = Data.m_ShowCatIcon;
+		m_Size = vec2(Data.m_FontSize, Data.m_FontSize);
+		m_Alpha = Data.m_Color.a;
+	}
+	void Render(CGameClient &This, vec2 Pos) const override
+	{
+		This.Graphics()->TextureSet(This.m_Colonization.BadgeTexture());
+		This.Graphics()->QuadsBegin();
+		This.Graphics()->SetColor(1.0f, 1.0f, 1.0f, m_Alpha);
+		const IGraphics::CQuadItem Quad(Pos.x - m_Size.x / 2.0f, Pos.y - m_Size.y / 2.0f, m_Size.x, m_Size.y);
+		This.Graphics()->QuadsDrawTL(&Quad, 1);
+		This.Graphics()->QuadsEnd();
+		This.Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+	}
+	CNamePlatePartCatIcon(CGameClient &This) :
+		CNamePlatePart(This) {}
+};
+
 // Name Plates
 
 class CNamePlate
@@ -516,6 +544,7 @@ private:
 		AddPart<CNamePlatePartDirection>(This, DIRECTION_RIGHT);
 		AddPart<CNamePlatePartNewLine>(This);
 
+		AddPart<CNamePlatePartCatIcon>(This);
 		AddPart<CNamePlatePartFriendMark>(This);
 		AddPart<CNamePlatePartClientId>(This, false);
 		AddPart<CNamePlatePartName>(This);
@@ -767,25 +796,13 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 		}
 	}
 
+	// everybody who uses this client has the icon
+	Data.m_ShowCatIcon = Mine || HasClientMark(ClientData.m_ColorFeet);
+
 	// Check if the nameplate is actually on screen
 	CNamePlate &NamePlate = m_pData->m_aNamePlates[pPlayerInfo->m_ClientId];
 	NamePlate.Update(*GameClient(), Data);
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
-
-	// client icon left of the names of everybody who uses this client
-	if(Mine || HasClientMark(ClientData.m_ColorFeet))
-	{
-		const float Size = Data.m_FontSize;
-		const float Left = Position.x - TextRender()->TextWidth(Size, Data.m_aName) / 2.0f - Size - 8.0f;
-		const float Top = Position.y - g_Config.m_ClNamePlatesOffset - Size - 3.0f;
-		Graphics()->TextureSet(GameClient()->m_Colonization.CatTexture());
-		Graphics()->QuadsBegin();
-		Graphics()->SetColor(1.0f, 1.0f, 1.0f, Alpha);
-		const IGraphics::CQuadItem Quad(Left, Top, Size, Size);
-		Graphics()->QuadsDrawTL(&Quad, 1);
-		Graphics()->QuadsEnd();
-		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-	}
 }
 
 void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
@@ -807,6 +824,7 @@ void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
 	str_copy(Data.m_aName, str_utf8_skip_whitespaces(pName));
 	str_utf8_trim_right(Data.m_aName);
 	Data.m_FontSize = FontSize;
+	Data.m_ShowCatIcon = true;
 
 	Data.m_ShowFriendMark = Data.m_ShowName && g_Config.m_ClNamePlatesFriendMark;
 

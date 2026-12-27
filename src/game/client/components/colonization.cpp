@@ -13,6 +13,7 @@
 void CColonization::OnInit()
 {
 	m_Cat = Graphics()->LoadTexture("colonization.png", IStorage::TYPE_ALL);
+	m_Badge = Graphics()->LoadTexture("cat_badge.png", IStorage::TYPE_ALL);
 }
 
 void CColonization::OnRender()

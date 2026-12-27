@@ -1359,6 +1359,7 @@ set(EXPECTED_DATA
   autoexec_server.cfg
   background_noise.png
   blob.png
+  cat_badge.png
   censorlist.txt
   communityicons/none.png
   countryflags/AD.png
