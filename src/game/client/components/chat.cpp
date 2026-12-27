@@ -283,7 +283,7 @@ void CChat::LoadAutoReplies()
 	while(const char *pLine = Reader.Get())
 	{
 		const char *pTab = str_find(pLine, "\t");
-		if(pTab && pTab != pLine && pTab[1] != '\0' && (int)m_vAutoReplies.size() < MAX_AUTO_REPLIES)
+		if(pTab && pTab != pLine && pTab[1] != '\0')
 			m_vAutoReplies.push_back({std::string(pLine, pTab), pTab + 1});
 	}
 }
@@ -304,7 +304,7 @@ void CChat::SaveAutoReplies()
 
 bool CChat::AddAutoReply(const char *pWord, const char *pAnswer)
 {
-	if(pWord[0] == '\0' || pAnswer[0] == '\0' || str_find(pWord, "\t") || (int)m_vAutoReplies.size() >= MAX_AUTO_REPLIES)
+	if(pWord[0] == '\0' || pAnswer[0] == '\0' || str_find(pWord, "\t"))
 		return false;
 	m_vAutoReplies.push_back({pWord, pAnswer});
 	SaveAutoReplies();
@@ -1389,8 +1389,6 @@ void CChat::RenderBubbles()
 		aShown[Id] = true;
 		const vec2 Pos = GameClient()->m_aClients[Id].m_RenderPos;
 		const bool Mine = Id == GameClient()->m_aLocalIds[0] || Id == GameClient()->m_aLocalIds[1];
-		if(!Mine && GameClient()->m_SightShadow.IsHidden(Pos))
-			continue;
 		const STextBoundingBox Box = TextRender()->TextBoundingBox(FontSize, Line.m_aText, -1, MaxWidth);
 		const CUIRect Bubble = {Pos.x - Box.m_W / 2.0f - 8.0f, Pos.y - 90.0f - Box.m_H, Box.m_W + 16.0f, Box.m_H + 8.0f};
 		Bubble.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 8.0f);

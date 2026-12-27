@@ -321,3 +321,90 @@ bool IsAndroidServerRunning()
 
 	return Result;
 }
+
+// calls a method of the ClientActivity
+template<typename F>
+static void WithActivity(const char *pMethod, const char *pSignature, F &&Function)
+{
+	JNIEnv *pEnv = static_cast<JNIEnv *>(SDL_AndroidGetJNIEnv());
+	jobject Activity = (jobject)SDL_AndroidGetActivity();
+	jclass ActivityClass = pEnv->GetObjectClass(Activity);
+	jmethodID MethodId = pEnv->GetMethodID(ActivityClass, pMethod, pSignature);
+	Function(pEnv, Activity, MethodId);
+	pEnv->DeleteLocalRef(Activity);
+	pEnv->DeleteLocalRef(ActivityClass);
+}
+
+bool AndroidMusicHasAccess()
+{
+	bool Result = false;
+	WithActivity("musicHasAccess", "()Z", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		Result = pEnv->CallBooleanMethod(Activity, Method);
+	});
+	return Result;
+}
+
+void AndroidMusicRequestAccess()
+{
+	WithActivity("musicRequestAccess", "()V", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		pEnv->CallVoidMethod(Activity, Method);
+	});
+}
+
+std::vector<std::string> AndroidMusicList()
+{
+	std::vector<std::string> vResult;
+	WithActivity("musicList", "()Ljava/lang/String;", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		jstring List = (jstring)pEnv->CallObjectMethod(Activity, Method);
+		if(!List)
+			return;
+		const char *pList = pEnv->GetStringUTFChars(List, nullptr);
+		// one file name per line
+		std::string Name;
+		for(const char *p = pList; *p; p++)
+		{
+			if(*p != '\n')
+				Name += *p;
+			else if(!Name.empty())
+			{
+				vResult.push_back(Name);
+				Name.clear();
+			}
+		}
+		pEnv->ReleaseStringUTFChars(List, pList);
+		pEnv->DeleteLocalRef(List);
+	});
+	return vResult;
+}
+
+void AndroidMusicPlay(const char *pName)
+{
+	WithActivity("musicPlay", "(Ljava/lang/String;)V", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		jstring Name = pEnv->NewStringUTF(pName);
+		pEnv->CallVoidMethod(Activity, Method, Name);
+		pEnv->DeleteLocalRef(Name);
+	});
+}
+
+void AndroidMusicPause(bool Paused)
+{
+	WithActivity("musicPause", "(Z)V", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		pEnv->CallVoidMethod(Activity, Method, (jboolean)Paused);
+	});
+}
+
+void AndroidMusicStop()
+{
+	WithActivity("musicStop", "()V", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		pEnv->CallVoidMethod(Activity, Method);
+	});
+}
+
+bool AndroidMusicFinished()
+{
+	bool Result = false;
+	WithActivity("musicFinished", "()Z", [&](JNIEnv *pEnv, jobject Activity, jmethodID Method) {
+		Result = pEnv->CallBooleanMethod(Activity, Method);
+	});
+	return Result;
+}

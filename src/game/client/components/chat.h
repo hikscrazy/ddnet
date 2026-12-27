@@ -192,7 +192,6 @@ public:
 		std::string m_Word;
 		std::string m_Answer;
 	};
-	static constexpr int MAX_AUTO_REPLIES = 10;
 	const std::vector<CAutoReply> &AutoReplies() const { return m_vAutoReplies; }
 	bool AddAutoReply(const char *pWord, const char *pAnswer);
 	void RemoveAutoReply(int Index);

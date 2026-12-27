@@ -50,6 +50,100 @@ void CWeather::OnReset()
 	m_LastPuddleX = m_LastPuddleY = -1;
 	m_WasFrozen = false;
 	m_FrozenClientId = -1;
+	m_Storm = false;
+	m_StormChange = 0.0f;
+	m_StormLevel = 0.0f;
+	m_vReachable.clear();
+}
+
+void CWeather::OnMapLoad()
+{
+	m_vReachable.clear();
+}
+
+vec2 CWeather::ShakeOffset() const
+{
+	const float Age = Client()->LocalTime() - m_BoltTime;
+	if(!g_Config.m_ClStorm || Age < 0.0f || Age >= 0.6f)
+		return vec2(0.0f, 0.0f);
+	const float Power = (1.0f - Age / 0.6f) * (6.0f + 2.0f * g_Config.m_ClLightningStrength);
+	return vec2(std::sin(Age * 90.0f), std::cos(Age * 73.0f)) * Power;
+}
+
+// flood fill from the tee over all open tiles, done again only when the tee
+// reaches a part of the map which is not connected to the known ones
+void CWeather::UpdateReachable(vec2 Tee)
+{
+	const int Width = Collision()->GetWidth();
+	const int Height = Collision()->GetHeight();
+	if((int)m_vReachable.size() != Width * Height)
+		m_vReachable.assign(Width * Height, 0);
+	const int StartX = std::clamp((int)(Tee.x / 32.0f), 0, Width - 1);
+	const int StartY = std::clamp((int)(Tee.y / 32.0f), 0, Height - 1);
+	const auto &&Open = [&](int x, int y) { return !Collision()->CheckPoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f); };
+	if(m_vReachable[StartY * Width + StartX] || !Open(StartX, StartY))
+		return;
+	std::vector<int> vStack = {StartY * Width + StartX};
+	m_vReachable[vStack.back()] = 1;
+	while(!vStack.empty())
+	{
+		const int Index = vStack.back();
+		vStack.pop_back();
+		const int x = Index % Width, y = Index / Width;
+		const int aaNext[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+		for(const auto &aNext : aaNext)
+		{
+			if(aNext[0] < 0 || aNext[1] < 0 || aNext[0] >= Width || aNext[1] >= Height)
+				continue;
+			const int Next = aNext[1] * Width + aNext[0];
+			if(!m_vReachable[Next] && Open(aNext[0], aNext[1]))
+			{
+				m_vReachable[Next] = 1;
+				vStack.push_back(Next);
+			}
+		}
+	}
+}
+
+// a block is a roof if a tee can get on top of it, the ceiling of the map is not
+void CWeather::UpdateShelter(const CScreenRect &World)
+{
+	const int Width = Collision()->GetWidth();
+	const int Height = Collision()->GetHeight();
+	m_ShelterFirstColumn = (int)std::floor((World.m_TopLeft.x - 150.0f) / 32.0f);
+	const int Columns = (int)std::ceil((World.m_BottomRight.x - World.m_TopLeft.x + 300.0f) / 32.0f) + 1;
+	m_vShelterY.assign(Columns, 1e9f);
+	if((int)m_vReachable.size() != Width * Height)
+		return;
+	const int Top = std::clamp((int)(World.m_TopLeft.y / 32.0f), 0, Height - 1);
+	const int Bottom = std::clamp((int)(World.m_BottomRight.y / 32.0f) + 1, 0, Height - 1);
+	const auto &&Solid = [&](int x, int y) { return Collision()->CheckPoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f); };
+	for(int i = 0; i < Columns; i++)
+	{
+		const int x = std::clamp(m_ShelterFirstColumn + i, 0, Width - 1);
+		for(int y = Top; y <= Bottom; y++)
+		{
+			if(!Solid(x, y))
+				continue;
+			int Above = y;
+			while(Above >= 0 && Solid(x, Above))
+				Above--;
+			if(Above >= 0 && m_vReachable[Above * Width + x])
+			{
+				m_vShelterY[i] = y * 32.0f;
+				break;
+			}
+			// a ceiling, go on below it
+			while(y < Bottom && Solid(x, y + 1))
+				y++;
+		}
+	}
+}
+
+bool CWeather::Sheltered(vec2 Pos) const
+{
+	const int i = (int)std::floor(Pos.x / 32.0f) - m_ShelterFirstColumn;
+	return i >= 0 && i < (int)m_vShelterY.size() && Pos.y >= m_vShelterY[i];
 }
 
 void CWeather::OnStateChange(int NewState, int OldState)
@@ -173,7 +267,7 @@ void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
 		const vec2 Pos(
 			Start.x + Wrap(Hash(i * 5) * 4000.0f + Fall * FallDir.x / FallDir.y - Start.x, Width) + Sway,
 			Start.y + Wrap(Hash(i * 5 + 1) * 4000.0f + Fall - Start.y, Height));
-		if(Collision()->CheckPoint(Pos.x, Pos.y))
+		if(Collision()->CheckPoint(Pos.x, Pos.y) || Sheltered(Pos))
 			continue;
 		const float Size = 2.5f + 4.5f * Hash(i * 5 + 4);
 		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.55f + 0.4f * Hash(i));
@@ -310,7 +404,26 @@ void CWeather::OnRender()
 	// the own tee gets wet in the rain and needs 5 seconds to dry
 	const bool HasTee = GameClient()->m_Snap.m_pLocalCharacter != nullptr;
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
-	const bool InRain = HasTee && m_Intensity > 0.2f;
+	if(HasTee)
+		UpdateReachable(Tee);
+	UpdateShelter(World);
+	const bool InRain = HasTee && m_Intensity > 0.2f && !Sheltered(Tee);
+
+	// thunderstorms come and go while it rains
+	const bool Raining = m_Intensity > 0.5f;
+	if(!g_Config.m_ClStorm || !Raining)
+	{
+		m_Storm = false;
+		m_StormChange = Now + 10.0f + random_float() * 30.0f;
+	}
+	else if(Now > m_StormChange)
+	{
+		m_Storm = !m_Storm;
+		m_StormChange = Now + (m_Storm ? 40.0f + random_float() * 40.0f : 30.0f + random_float() * 60.0f);
+		if(m_Storm)
+			m_NextRandomBolt = Now + 3.0f;
+	}
+	m_StormLevel = std::clamp(m_StormLevel + (m_Storm ? Delta : -Delta) * 0.25f, 0.0f, 1.0f);
 	m_Wetness = std::clamp(m_Wetness + (InRain ? Delta * 0.4f * m_Intensity : -Delta / 5.0f), 0.0f, 1.0f);
 
 	RenderSun(World);
@@ -352,7 +465,7 @@ void CWeather::OnRender()
 			const vec2 Pos(
 				Start.x + Wrap(Hash(i * 3) * 4000.0f + Fall * FallDir.x - Start.x, Width),
 				Start.y + Wrap(Hash(i * 3 + 1) * 4000.0f + Fall * FallDir.y - Start.y, Height));
-			if(Collision()->CheckPoint(Pos.x, Pos.y))
+			if(Collision()->CheckPoint(Pos.x, Pos.y) || Sheltered(Pos))
 				continue;
 			Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.5f + 0.35f * Hash(i));
 			DrawLine(Pos - FallDir * (22.0f + 14.0f * m_Intensity), Pos, 2.4f);
@@ -393,7 +506,7 @@ void CWeather::OnRender()
 	}
 
 	// random lightning into a block while it rains
-	if(g_Config.m_ClRainLightning && m_Intensity > 0.5f)
+	if((g_Config.m_ClRainLightning || m_Storm) && m_Intensity > 0.5f)
 	{
 		if(Now > m_NextRandomBolt)
 		{
@@ -416,7 +529,7 @@ void CWeather::OnRender()
 					break;
 				}
 			}
-			m_NextRandomBolt = Now + 5.0f + random_float() * 18.0f;
+			m_NextRandomBolt = Now + (m_Storm ? 4.0f + random_float() * 8.0f : 5.0f + random_float() * 18.0f);
 		}
 	}
 
@@ -448,6 +561,18 @@ void CWeather::OnRender()
 
 void CWeather::RenderFlash(float Width, float Height)
 {
+	// the upper part of the screen gets dark in a thunderstorm
+	if(m_StormLevel > 0.01f)
+	{
+		const ColorRGBA Dark(0.0f, 0.0f, 0.05f, 0.85f * m_StormLevel);
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor4(Dark, Dark, Dark.WithAlpha(0.0f), Dark.WithAlpha(0.0f));
+		const IGraphics::CQuadItem Sky(0.0f, 0.0f, Width, Height * 0.55f);
+		Graphics()->QuadsDrawTL(&Sky, 1);
+		Graphics()->QuadsEnd();
+	}
+
 	const float Age = Client()->LocalTime() - m_BoltTime;
 	if(Age < 0.0f || Age >= BOLT_DURATION || g_Config.m_ClLightningFlash <= 0)
 		return;

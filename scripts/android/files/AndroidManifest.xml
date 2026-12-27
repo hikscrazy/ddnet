@@ -41,6 +41,11 @@
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 	<uses-permission android:name="android.permission.INTERNET" />
 
+	<!-- Music from the folder HIKclient in the root of the shared storage -->
+	<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
 	<!-- Local server runs in a foreground service with a notification to control it -->
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -49,6 +54,7 @@
 	<!-- usesCleartextTraffic because unencrypted UDP packets -->
 	<application
 		android:usesCleartextTraffic="true"
+		android:requestLegacyExternalStorage="true"
 		android:label="@string/app_name"
 		android:hasCode="true"
 		android:supportsRtl="true"

@@ -36,6 +36,19 @@ class CWeather : public CComponent
 	float m_NextRandomBolt = 0.0f;
 	std::vector<std::pair<vec2, vec2>> m_vBolt;
 	std::vector<float> m_vBoltWidth;
+
+	// thunderstorm
+	bool m_Storm = false;
+	float m_StormChange = 0.0f;
+	float m_StormLevel = 0.0f; // 0 = none, 1 = dark sky
+
+	// tiles which can be reached by a tee, only these make a block a roof
+	std::vector<unsigned char> m_vReachable;
+	std::vector<float> m_vShelterY; // per visible column, everything below is dry
+	int m_ShelterFirstColumn = 0;
+	void UpdateReachable(vec2 Tee);
+	void UpdateShelter(const CScreenRect &World);
+	bool Sheltered(vec2 Pos) const;
 	bool m_WasFrozen = false;
 	int m_FrozenClientId = -1;
 
@@ -53,6 +66,9 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnReset() override;
+	void OnMapLoad() override;
+	// camera offset after a lightning in a thunderstorm
+	vec2 ShakeOffset() const;
 	void OnStateChange(int NewState, int OldState) override;
 	void OnRender() override;
 	// drawn on top of the whole world

@@ -15,9 +15,13 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 
 	static bool s_DevPage = false;
 	static CButtonContainer s_DevPageButton, s_BackButton, s_LoginButton, s_DeveloperButton;
+	const CUIRect Page = MainView;
 	const auto &&DevPageButton = [&]() {
-		MainView.HSplitTop(12.0f, nullptr, &MainView);
-		MainView.HSplitTop(24.0f, &Button, &MainView);
+		// small, in the bottom right corner
+		CUIRect Corner = Page;
+		Corner.HSplitBottom(14.0f, nullptr, &Corner);
+		Corner.VSplitRight(120.0f, nullptr, &Corner);
+		Button = Corner;
 		if(DoButton_Menu(&s_DevPageButton, "ДЛЯ РАЗРАБОТЧИКОВ", 0, &Button))
 			s_DevPage = true;
 	};
@@ -55,7 +59,8 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 		}
 		else
 		{
-			MainView.HSplitTop(24.0f, &Button, &MainView);
+			MainView.HSplitTop(18.0f, &Button, &MainView);
+			Button.VSplitLeft(130.0f, &Button, nullptr);
 			if(DoButton_Menu(&s_DeveloperButton, g_Config.m_ClDeveloper ? "РАЗРАБОТЧИК: вкл" : "РАЗРАБОТЧИК: выкл", g_Config.m_ClDeveloper, &Button))
 			{
 				g_Config.m_ClDeveloper ^= 1;

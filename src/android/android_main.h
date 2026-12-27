@@ -7,6 +7,8 @@
 #endif
 
 #include <cstddef>
+#include <string>
+#include <vector>
 
 /**
  * @defgroup Android Android
@@ -77,5 +79,14 @@ void ExecuteAndroidServerCommand(const char *pCommand);
  * @return `true` if the server is running, `false` if the server is stopped.
  */
 bool IsAndroidServerRunning();
+
+// music from the folder HIKclient, see ClientActivity.java
+bool AndroidMusicHasAccess();
+void AndroidMusicRequestAccess();
+std::vector<std::string> AndroidMusicList();
+void AndroidMusicPlay(const char *pName);
+void AndroidMusicPause(bool Paused);
+void AndroidMusicStop();
+bool AndroidMusicFinished();
 
 #endif // ANDROID_ANDROID_MAIN_H

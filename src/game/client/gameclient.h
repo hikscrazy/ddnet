@@ -56,6 +56,7 @@
 #include "components/mapsounds.h"
 #include "components/menu_background.h"
 #include "components/menus.h"
+#include "components/music_player.h"
 #include "components/motd.h"
 #include "components/multiview.h"
 #include "components/nameplates.h"
@@ -164,6 +165,7 @@ public:
 	CInfoMessages m_InfoMessages;
 	CCamera m_Camera;
 	CChat m_Chat;
+	CMusicPlayer m_MusicPlayer;
 	CCensor m_Censor;
 	CMotd m_Motd;
 	CBroadcast m_Broadcast;

@@ -2742,6 +2742,8 @@ if(CLIENT)
     components/motd.h
     components/multiview.cpp
     components/multiview.h
+    components/music_player.cpp
+    components/music_player.h
     components/nameplates.cpp
     components/nameplates.h
     components/particles.cpp

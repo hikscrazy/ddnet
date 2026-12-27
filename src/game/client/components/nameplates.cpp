@@ -696,10 +696,6 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	// the own tee and the dummy
 	const bool Mine = pPlayerInfo->m_Local || (Client()->DummyConnected() && pPlayerInfo->m_ClientId == GameClient()->m_aLocalIds[!g_Config.m_ClDummy]);
 
-	// names of players behind blocks are darkened
-	if(!Mine && GameClient()->m_SightShadow.IsHidden(Position))
-		Alpha *= 0.35f;
-
 	CNamePlateData Data;
 
 	const auto &ClientData = GameClient()->m_aClients[pPlayerInfo->m_ClientId];

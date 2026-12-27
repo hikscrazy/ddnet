@@ -251,6 +251,8 @@ MACRO_CONFIG_INT(ClLightningKill, cl_lightning_kill, 1, 0, 1, CFGFLAG_CLIENT | C
 MACRO_CONFIG_INT(ClDeveloper, cl_developer, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the developer label (needs the developer password)")
 MACRO_CONFIG_STR(ClDevPassword, cl_dev_password, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Developer password")
 MACRO_CONFIG_INT(ClAutoReply, cl_auto_reply, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Answer automatically when mentioned with a known word")
+MACRO_CONFIG_INT(ClStorm, cl_storm, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Thunderstorms appear from time to time while it rains")
+MACRO_CONFIG_INT(ClMusicPlayer, cl_music_player, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the music player on top of the screen")
 MACRO_CONFIG_INT(ClNoParticles, cl_no_particles, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Do not create particles")
 MACRO_CONFIG_INT(ClLocalAutoFire, cl_local_auto_fire, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Pistol autofire on DDRace and local servers")
 MACRO_CONFIG_INT(ClSightShadow, cl_sight_shadow, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Darkness of the area hidden behind blocks")

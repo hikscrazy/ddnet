@@ -151,9 +151,9 @@ void CGameClient::OnConsoleInit()
 					      &m_Particles.m_RenderGeneral,
 					      &m_FreezeBars,
 					      &m_DamageInd,
+					      &m_NamePlates,
 					      &m_Weather,
 					      &m_SightShadow, // after the world, so everything in it gets dark
-					      &m_NamePlates,
 					      &m_Hud,
 					      &m_Spectator,
 					      &m_Emoticon,
@@ -166,6 +166,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Scoreboard,
 					      &m_Statboard,
 					      &m_Motd,
+					      &m_MusicPlayer,
 					      &m_Menus,
 					      &m_KeyBinder,
 					      &m_GameConsole,
@@ -182,6 +183,7 @@ void CGameClient::OnConsoleInit()
 						  &m_Emoticon,
 						  &m_ImportantAlert,
 						  &m_Menus,
+						  &m_MusicPlayer,
 						  &m_Controls,
 						  &m_TouchControls,
 						  &m_Binds});

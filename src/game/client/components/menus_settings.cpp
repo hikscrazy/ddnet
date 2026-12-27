@@ -6,11 +6,15 @@
 #include <base/math.h>
 #include <base/str.h>
 
+#include <array>
+#include <deque>
+
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
 
 #include <game/client/components/menu_background.h>
 #include <game/client/gameclient.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
 
@@ -33,13 +37,13 @@ static int s_ClientWeatherPage = 0;
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	int &s_Page = s_ClientPage;
-	static CButtonContainer s_aPageButtons[8];
-	const char *apPages[8] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода", "Автоответы"};
+	static CButtonContainer s_aPageButtons[9];
+	const char *apPages[9] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода", "Автоответы", "Музыка"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 8.0f;
-	for(int i = 0; i < 8; i++)
+	const float Width = Bar.w / 9.0f;
+	for(int i = 0; i < 9; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -148,6 +152,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			Slider(&g_Config.m_ClRainVolume, "Громкость дождя", 0, 100);
 			CheckBox(&g_Config.m_ClPuddles, "Лужи");
 			CheckBox(&g_Config.m_ClRainLightning, "Случайные молнии во время дождя");
+			CheckBox(&g_Config.m_ClStorm, "Гроза (иногда во время дождя)");
 		}
 		else if(s_Weather == 1)
 		{
@@ -198,13 +203,22 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			s_AnswerInput.Clear();
 		}
 
-		static CButtonContainer s_aRemoveButtons[CChat::MAX_AUTO_REPLIES];
+		// scrollable, there can be any number of answers
+		static CScrollRegion s_ReplyScroll;
+		static std::deque<CButtonContainer> s_vRemoveButtons; // addresses of a deque stay the same
+		CScrollRegionParams ScrollParams;
+		ScrollParams.m_ScrollUnit = 80.0f;
+		s_ReplyScroll.Begin(&MainView, &ScrollParams);
 		int Remove = -1;
 		for(int i = 0; i < (int)GameClient()->m_Chat.AutoReplies().size(); i++)
 		{
+			if((int)s_vRemoveButtons.size() <= i)
+				s_vRemoveButtons.emplace_back();
 			const auto &Reply = GameClient()->m_Chat.AutoReplies()[i];
-			MainView.HSplitTop(22.0f, &Option, &MainView);
-			MainView.HSplitTop(4.0f, nullptr, &MainView);
+			MainView.HSplitTop(26.0f, &Option, &MainView);
+			if(!s_ReplyScroll.AddRect(Option))
+				continue;
+			Option.HSplitTop(22.0f, &Option, nullptr);
 			Option.VSplitRight(100.0f, &Option, &Button);
 			char aBuf[256];
 			str_format(aBuf, sizeof(aBuf), "%s - %s", Reply.m_Word.c_str(), Reply.m_Answer.c_str());
@@ -212,10 +226,90 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			Props.m_MaxWidth = Option.w;
 			Props.m_EllipsisAtEnd = true;
 			Ui()->DoLabel(&Option, aBuf, 14.0f, TEXTALIGN_ML, Props);
-			if(DoButton_Menu(&s_aRemoveButtons[i], "Удалить", 0, &Button))
+			if(DoButton_Menu(&s_vRemoveButtons[i], "Удалить", 0, &Button))
 				Remove = i;
 		}
+		s_ReplyScroll.End();
 		GameClient()->m_Chat.RemoveAutoReply(Remove);
+	}
+	else if(s_Page == 8)
+	{
+		CMusicPlayer &Music = GameClient()->m_MusicPlayer;
+		static bool s_Loaded = false;
+		static CButtonContainer s_AccessButton, s_RefreshButton, s_ShuffleButton, s_StopButton;
+		if(!s_Loaded)
+		{
+			Music.Refresh();
+			s_Loaded = true;
+		}
+		if(!Music.HasAccess())
+		{
+			NextRow();
+			if(DoButton_Menu(&s_AccessButton, "Разрешить доступ к папке HIKclient", 0, &Option))
+				Music.RequestAccess();
+		}
+		NextRow();
+		CUIRect Rest = Option;
+		const float Third = Option.w / 3.0f;
+		Rest.VSplitLeft(Third, &Button, &Rest);
+		Button.VMargin(3.0f, &Button);
+		if(DoButton_Menu(&s_RefreshButton, "Обновить", 0, &Button))
+			Music.Refresh();
+		Rest.VSplitLeft(Third, &Button, &Rest);
+		Button.VMargin(3.0f, &Button);
+		if(DoButton_Menu(&s_ShuffleButton, "Перемешать", 0, &Button))
+			Music.Shuffle();
+		Rest.VMargin(3.0f, &Button);
+		if(DoButton_Menu(&s_StopButton, "Стоп", 0, &Button))
+			Music.Stop();
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClMusicPlayer, "Плеер сверху экрана в игре", g_Config.m_ClMusicPlayer, &Option))
+			g_Config.m_ClMusicPlayer ^= 1;
+		if(Music.Tracks().empty())
+		{
+			NextRow();
+			Ui()->DoLabel(&Option, "Положи музыку в папку HIKclient и нажми «Обновить»", 14.0f, TEXTALIGN_MC);
+		}
+
+		static CScrollRegion s_TrackScroll;
+		static std::deque<std::array<CButtonContainer, 3>> s_vTrackButtons;
+		CScrollRegionParams ScrollParams;
+		ScrollParams.m_ScrollUnit = 80.0f;
+		s_TrackScroll.Begin(&MainView, &ScrollParams);
+		int Play = -1, Move = -1, Direction = 0;
+		for(int i = 0; i < (int)Music.Tracks().size(); i++)
+		{
+			if((int)s_vTrackButtons.size() <= i)
+				s_vTrackButtons.emplace_back();
+			MainView.HSplitTop(28.0f, &Option, &MainView);
+			if(!s_TrackScroll.AddRect(Option))
+				continue;
+			Option.HSplitTop(24.0f, &Option, nullptr);
+			CUIRect Up, Down;
+			Option.VSplitRight(44.0f, &Option, &Down);
+			Option.VSplitRight(44.0f, &Option, &Up);
+			Up.VMargin(2.0f, &Up);
+			Down.VMargin(2.0f, &Down);
+			char aBuf[300];
+			str_format(aBuf, sizeof(aBuf), "%d. %s", i + 1, Music.Tracks()[i].c_str());
+			if(DoButton_Menu(&s_vTrackButtons[i][0], aBuf, Music.Current() == i, &Option))
+				Play = i;
+			if(DoButton_Menu(&s_vTrackButtons[i][1], "↑", 0, &Up))
+			{
+				Move = i;
+				Direction = -1;
+			}
+			if(DoButton_Menu(&s_vTrackButtons[i][2], "↓", 0, &Down))
+			{
+				Move = i;
+				Direction = 1;
+			}
+		}
+		s_TrackScroll.End();
+		if(Play >= 0)
+			Music.Play(Play);
+		if(Move >= 0)
+			Music.Move(Move, Direction);
 	}
 	else if(s_Page == 5)
 	{
@@ -249,7 +343,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 
 	// render background
 	CUIRect Button, TabBar, RestartBar;
-	MainView.VSplitRight(120.0f, &MainView, &TabBar);
+	MainView.VSplitLeft(120.0f, &TabBar, &MainView);
 	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
 	MainView.Margin(20.0f, &MainView);
 
@@ -261,7 +355,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	}
 
 	TabBar.HSplitTop(50.0f, &Button, &TabBar);
-	Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BR, 10.0f);
+	Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BL, 10.0f);
 
 	const char *apTabs[SETTINGS_LENGTH] = {
 		Localize("Language"),
@@ -275,14 +369,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("DDNet"),
 		Localize("Assets"),
 		Localize("Credits"),
- "MENU"};
+ "hik"};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
 
 	for(int i = 0; i < SETTINGS_LENGTH; i++)
 	{
 		TabBar.HSplitTop(10.0f, nullptr, &TabBar);
 		TabBar.HSplitTop(26.0f, &Button, &TabBar);
-		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i]))
+		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_L, &m_aAnimatorsSettingsTab[i]))
 			g_Config.m_UiSettingsPage = i;
 	}
 

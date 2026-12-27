@@ -85,6 +85,8 @@ CMenus::CMenus()
 		Animator.m_WOffset = 5.0f;
 		Animator.m_RepositionLabel = true;
 	}
+	for(SUIAnimator &Animator : m_aAnimatorsSettingsTab)
+		Animator.m_XOffset = -5.0f; // the tabs are on the left
 
 	for(SUIAnimator &Animator : m_aAnimatorsBigPage)
 	{

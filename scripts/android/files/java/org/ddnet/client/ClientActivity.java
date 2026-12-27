@@ -3,11 +3,19 @@ package org.ddnet.client;
 import android.app.NativeActivity;
 import android.content.*;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.provider.Settings;
 import android.os.*;
 
 import androidx.core.content.ContextCompat;
 
 import org.libsdl.app.SDLActivity;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Locale;
 
 public class ClientActivity extends SDLActivity {
 
@@ -57,11 +65,131 @@ public class ClientActivity extends SDLActivity {
 		}
 
 		super.onCreate(savedInstanceState);
+
+		// ask for the music folder once at the first start
+		SharedPreferences preferences = getSharedPreferences("hikclient", MODE_PRIVATE);
+		if(!musicHasAccess() && !preferences.getBoolean("askedMusic", false)) {
+			preferences.edit().putBoolean("askedMusic", true).apply();
+			musicRequestAccess();
+		}
+		musicFolder();
+	}
+
+	// ----- music from the folder HIKclient, called from native code -----
+
+	private MediaPlayer musicPlayer = null;
+	private volatile boolean musicEnded = false;
+	private boolean musicPausedByApp = false;
+
+	private File musicFolder() {
+		File folder = new File(Environment.getExternalStorageDirectory(), "HIKclient");
+		if(musicHasAccess() && !folder.exists()) {
+			folder.mkdirs();
+		}
+		return folder;
+	}
+
+	public boolean musicHasAccess() {
+		if(Build.VERSION.SDK_INT >= 30) {
+			return Environment.isExternalStorageManager();
+		}
+		return ContextCompat.checkSelfPermission(this, "android.permission.WRITE_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED;
+	}
+
+	public void musicRequestAccess() {
+		runOnUiThread(() -> {
+			if(Build.VERSION.SDK_INT >= 30) {
+				try {
+					startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+				} catch(ActivityNotFoundException e) {
+					startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+				}
+			} else if(Build.VERSION.SDK_INT >= 23) {
+				requestPermissions(new String[] {"android.permission.WRITE_EXTERNAL_STORAGE"}, 1209);
+			}
+		});
+	}
+
+	// one file name per line
+	public String musicList() {
+		StringBuilder result = new StringBuilder();
+		File[] files = musicFolder().listFiles();
+		if(files != null) {
+			Arrays.sort(files);
+			for(File file : files) {
+				String name = file.getName().toLowerCase(Locale.ROOT);
+				if(file.isFile() && name.matches(".*\\.(mp3|m4a|aac|ogg|opus|wav|flac)")) {
+					result.append(file.getName()).append('\n');
+				}
+			}
+		}
+		return result.toString();
+	}
+
+	public synchronized void musicPlay(String name) {
+		musicStop();
+		try {
+			musicPlayer = new MediaPlayer();
+			musicPlayer.setDataSource(new File(musicFolder(), name).getAbsolutePath());
+			musicPlayer.setOnCompletionListener(player -> musicEnded = true);
+			musicPlayer.prepare();
+			musicPlayer.start();
+		} catch(Exception e) {
+			// broken file, it is not skipped automatically to avoid an endless loop
+			musicStop();
+		}
+	}
+
+	public synchronized void musicPause(boolean paused) {
+		if(musicPlayer == null) {
+			return;
+		}
+		if(paused) {
+			musicPlayer.pause();
+		} else {
+			musicPlayer.start();
+		}
+	}
+
+	public synchronized void musicStop() {
+		musicEnded = false;
+		if(musicPlayer != null) {
+			musicPlayer.release();
+			musicPlayer = null;
+		}
+	}
+
+	public boolean musicFinished() {
+		return musicEnded;
+	}
+
+	@Override
+	protected void onPause() {
+		super.onPause();
+		synchronized(this) {
+			if(musicPlayer != null && musicPlayer.isPlaying()) {
+				musicPlayer.pause();
+				musicPausedByApp = true;
+			}
+		}
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		musicFolder();
+		synchronized(this) {
+			if(musicPlayer != null && musicPausedByApp) {
+				musicPlayer.start();
+			}
+			musicPausedByApp = false;
+		}
 	}
 
 	@Override
 	protected void onDestroy() {
 		super.onDestroy();
+		musicStop();
 		synchronized(serverServiceMonitor) {
 			if(serverServiceMessenger != null) {
 				unbindService(serverServiceConnection);
