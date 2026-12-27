@@ -14,6 +14,16 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 	CUIRect Button;
 
 	static bool s_DevPage = false;
+	static bool s_Unlocked = false;
+	static CLineInputBuffered<32> s_PasswordInput;
+	static float s_LastRender = 0.0f;
+	// closed and locked again after leaving this page
+	if(Client()->GlobalTime() - s_LastRender > 0.5f)
+	{
+		s_DevPage = s_Unlocked = false;
+		s_PasswordInput.Clear();
+	}
+	s_LastRender = Client()->GlobalTime();
 	static CButtonContainer s_DevPageButton, s_BackButton, s_LoginButton, s_DeveloperButton;
 	const CUIRect Page = MainView;
 	const auto &&DevPageButton = [&]() {
@@ -29,12 +39,14 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 	{
 		MainView.HSplitTop(24.0f, &Button, &MainView);
 		if(DoButton_Menu(&s_BackButton, "Назад", 0, &Button))
-			s_DevPage = false;
+		{
+			s_DevPage = s_Unlocked = false;
+			s_PasswordInput.Clear();
+		}
 		MainView.HSplitTop(16.0f, nullptr, &MainView);
 
-		if(!CGameClient::DevPasswordOk(g_Config.m_ClDevPassword))
+		if(!s_Unlocked)
 		{
-			static CLineInputBuffered<32> s_PasswordInput;
 			static bool s_Wrong = false;
 			s_PasswordInput.SetHidden(true);
 			s_PasswordInput.SetEmptyText("Пароль");
@@ -47,7 +59,9 @@ void CMenus::RenderSettingsSound(CUIRect MainView)
 				s_Wrong = !CGameClient::DevPasswordOk(s_PasswordInput.GetString());
 				if(!s_Wrong)
 				{
+					// kept so that the label stays after a restart
 					str_copy(g_Config.m_ClDevPassword, s_PasswordInput.GetString());
+					s_Unlocked = true;
 					s_PasswordInput.Clear();
 				}
 			}

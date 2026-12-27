@@ -234,7 +234,6 @@ MACRO_CONFIG_INT(ClRainAuto, cl_rain_auto, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAV
 MACRO_CONFIG_INT(ClRainAngle, cl_rain_angle, 10, -45, 45, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Slant of the rain in degrees")
 MACRO_CONFIG_INT(ClRainVolume, cl_rain_volume, 50, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Volume of the rain")
 MACRO_CONFIG_INT(ClRainLightning, cl_rain_lightning, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Random lightning while it rains")
-MACRO_CONFIG_INT(ClFreezeLightning, cl_freeze_lightning, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Lightning hits the own tee when it gets frozen")
 MACRO_CONFIG_INT(ClLightningStrength, cl_lightning_strength, 5, 1, 10, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Size of the lightning")
 MACRO_CONFIG_INT(ClLightningHue, cl_lightning_hue, 220, 0, 360, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Color of the lightning")
 MACRO_CONFIG_INT(ClLightningBrightness, cl_lightning_brightness, 80, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Brightness of the lightning")

@@ -37,13 +37,13 @@ static int s_ClientWeatherPage = 0;
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	int &s_Page = s_ClientPage;
-	static CButtonContainer s_aPageButtons[9];
-	const char *apPages[9] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Авторы", "Прочее", "Погода", "Автоответы", "Музыка"};
+	static CButtonContainer s_aPageButtons[7];
+	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Прочее", "Автоответы", "Музыка"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 9.0f;
-	for(int i = 0; i < 9; i++)
+	const float Width = Bar.w / 7.0f;
+	for(int i = 0; i < 7; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -61,53 +61,8 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
-	}
-	else if(s_Page == 1)
-	{
-		NextRow();
-		Ui()->DoScrollbarOption(&g_Config.m_ClStretchAmount, &g_Config.m_ClStretchAmount, &Option, "Растяг", 0, 100, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_DELAYUPDATE);
 
-		// presets
-		NextRow();
-		static CButtonContainer s_aPresetButtons[3];
-		const char *apPresets[3] = {"Выкл", "4:3", "5:4"};
-		const float aAspects[3] = {0.0f, 4.0f / 3.0f, 5.0f / 4.0f};
-		const float NativeAspect = (float)Graphics()->ScreenWidth() / (float)Graphics()->ScreenHeight();
-		CUIRect Presets = Option;
-		for(int i = 0; i < 3; i++)
-		{
-			Presets.VSplitLeft(Option.w / 3.0f, &Button, &Presets);
-			Button.VMargin(3.0f, &Button);
-			if(DoButton_Menu(&s_aPresetButtons[i], apPresets[i], 0, &Button))
-			{
-				int Amount = 0;
-				if(i > 0 && NativeAspect > aAspects[i])
-					Amount = round_to_int((NativeAspect - aAspects[i]) / (NativeAspect - 1.0f) * 100.0f);
-				g_Config.m_ClStretchAmount = Amount;
-			}
-		}
-
-	}
-	else if(s_Page == 2)
-	{
-		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClNoParticles, "Убрать частицы", g_Config.m_ClNoParticles, &Option))
-			g_Config.m_ClNoParticles ^= 1;
-	}
-	else if(s_Page == 3)
-	{
-		NextRow();
-		static CButtonContainer s_ColonizationButton;
-		if(DoButton_Menu(&s_ColonizationButton, g_Config.m_ClColonization ? "Выключить колонизацию" : "КОЛОНИЗАЦИЯ", 0, &Option))
-		{
-			if(g_Config.m_ClColonization)
-				g_Config.m_ClColonization = 0;
-			else
-				PopupConfirm("Предупреждение", "ВЫ УВЕРЕНЫ?", "КОЛОНИЗАЦИЯ", "отмена", &CMenus::PopupConfirmColonization);
-		}
-	}
-	else if(s_Page == 6)
-	{
+		// weather
 		const auto &&Row = [&]() {
 			MainView.HSplitTop(22.0f, &Option, &MainView);
 			MainView.HSplitTop(5.0f, nullptr, &MainView);
@@ -171,14 +126,57 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		}
 		else
 		{
-			CheckBox(&g_Config.m_ClFreezeLightning, "Молния при заморозке");
 			Slider(&g_Config.m_ClLightningStrength, "Сила молнии", 1, 10);
 			Slider(&g_Config.m_ClLightningHue, "Цвет молнии", 0, 360);
 			Slider(&g_Config.m_ClLightningBrightness, "Яркость", 0, 100);
 			Slider(&g_Config.m_ClLightningFlash, "Вспышка", 0, 100);
 		}
 	}
-	else if(s_Page == 7)
+	else if(s_Page == 1)
+	{
+		NextRow();
+		Ui()->DoScrollbarOption(&g_Config.m_ClStretchAmount, &g_Config.m_ClStretchAmount, &Option, "Растяг", 0, 100, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_DELAYUPDATE);
+
+		// presets
+		NextRow();
+		static CButtonContainer s_aPresetButtons[3];
+		const char *apPresets[3] = {"Выкл", "4:3", "5:4"};
+		const float aAspects[3] = {0.0f, 4.0f / 3.0f, 5.0f / 4.0f};
+		const float NativeAspect = (float)Graphics()->ScreenWidth() / (float)Graphics()->ScreenHeight();
+		CUIRect Presets = Option;
+		for(int i = 0; i < 3; i++)
+		{
+			Presets.VSplitLeft(Option.w / 3.0f, &Button, &Presets);
+			Button.VMargin(3.0f, &Button);
+			if(DoButton_Menu(&s_aPresetButtons[i], apPresets[i], 0, &Button))
+			{
+				int Amount = 0;
+				if(i > 0 && NativeAspect > aAspects[i])
+					Amount = round_to_int((NativeAspect - aAspects[i]) / (NativeAspect - 1.0f) * 100.0f);
+				g_Config.m_ClStretchAmount = Amount;
+			}
+		}
+
+	}
+	else if(s_Page == 2)
+	{
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClNoParticles, "Убрать частицы", g_Config.m_ClNoParticles, &Option))
+			g_Config.m_ClNoParticles ^= 1;
+	}
+	else if(s_Page == 3)
+	{
+		NextRow();
+		static CButtonContainer s_ColonizationButton;
+		if(DoButton_Menu(&s_ColonizationButton, g_Config.m_ClColonization ? "Выключить колонизацию" : "КОЛОНИЗАЦИЯ", 0, &Option))
+		{
+			if(g_Config.m_ClColonization)
+				g_Config.m_ClColonization = 0;
+			else
+				PopupConfirm("Предупреждение", "ВЫ УВЕРЕНЫ?", "КОЛОНИЗАЦИЯ", "отмена", &CMenus::PopupConfirmColonization);
+		}
+	}
+	else if(s_Page == 5)
 	{
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClAutoReply, "Отвечать, когда меня отметили", g_Config.m_ClAutoReply, &Option))
@@ -232,7 +230,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		s_ReplyScroll.End();
 		GameClient()->m_Chat.RemoveAutoReply(Remove);
 	}
-	else if(s_Page == 8)
+	else if(s_Page == 6)
 	{
 		CMusicPlayer &Music = GameClient()->m_MusicPlayer;
 		static bool s_Loaded = false;
@@ -311,7 +309,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(Move >= 0)
 			Music.Move(Move, Direction);
 	}
-	else if(s_Page == 5)
+	else if(s_Page == 4)
 	{
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
@@ -320,15 +318,8 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(DoButton_CheckBox(&g_Config.m_ClChatBubbles, "Сообщения над игроками", g_Config.m_ClChatBubbles, &Option))
 			g_Config.m_ClChatBubbles ^= 1;
 		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClLightningKill, "Молния может убить (1% в дождь)", g_Config.m_ClLightningKill, &Option))
+		if(DoButton_CheckBox(&g_Config.m_ClLightningKill, "Молния может убить (3% на удар)", g_Config.m_ClLightningKill, &Option))
 			g_Config.m_ClLightningKill ^= 1;
-	}
-	else
-	{
-		NextRow();
-		Ui()->DoLabel(&Option, "клиент от: enterly1209-tg (enterSON1209-ddnet)", 16.0f, TEXTALIGN_MC);
-		NextRow();
-		Ui()->DoLabel(&Option, "FAT: добавил колонизацию.", 16.0f, TEXTALIGN_MC);
 	}
 }
 

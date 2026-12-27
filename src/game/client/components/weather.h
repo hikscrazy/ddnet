@@ -19,7 +19,6 @@ class CWeather : public CComponent
 	int m_SplashSample = -1;
 	int m_TabSample = -1;
 	float m_Snow = 0.0f; // like m_Intensity
-	float m_SnowFall = 0.0f;
 	float m_PuddleLevel = 0.0f;
 	int m_LastPuddleX = -1;
 	int m_LastPuddleY = -1;
@@ -30,7 +29,6 @@ class CWeather : public CComponent
 	float m_AutoTarget = 0.0f;
 	float m_NextAutoChange = 0.0f;
 	float m_Wetness = 0.0f;
-	float m_Fall = 0.0f;
 
 	float m_BoltTime = -10.0f;
 	float m_NextRandomBolt = 0.0f;
@@ -48,9 +46,14 @@ class CWeather : public CComponent
 	int m_ShelterFirstColumn = 0;
 	void UpdateReachable(vec2 Tee);
 	void UpdateShelter(const CScreenRect &World);
+	bool IsRoof(vec2 Pos) const;
+
+	// single drops and flakes: a roof stops only those which reach it while it is visible
+	std::vector<vec2> m_vRain;
+	std::vector<vec2> m_vSnowFlakes;
+	std::vector<std::pair<vec2, float>> m_vSplashes; // position and time
+	void UpdateDrops(std::vector<vec2> &vDrops, int Count, vec2 Velocity, float Spread, float Delta, const CScreenRect &World, bool Splash);
 	bool Sheltered(vec2 Pos) const;
-	bool m_WasFrozen = false;
-	int m_FrozenClientId = -1;
 
 	void Strike(vec2 Top, vec2 Target);
 	void AddSegments(vec2 From, vec2 To, float Width, int Depth);

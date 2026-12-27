@@ -14,6 +14,9 @@
 
 #include <generated/client_data.h>
 
+#include <game/client/animstate.h>
+#include <game/client/components/skins.h>
+
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
@@ -31,7 +34,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
-	IGraphics::CQuadItem QuadItem(30, 40, 360, 103);
+	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 100, 40, 360, 103); // a bit right of the middle
 	Graphics()->QuadsDrawTL(&QuadItem, 1);
 	Graphics()->QuadsEnd();
 
@@ -119,14 +122,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		}
 	}
 
-	Menu.HSplitBottom(100.0f, &Menu, nullptr);
+	Menu.HSplitBottom(36.0f, &Menu, nullptr);
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_SettingsButton;
 	Shimmer(Button, 1);
 	if(GameClient()->m_Menus.DoButton_Menu(&s_SettingsButton, Localize("Settings"), 0, &Button, BUTTONFLAG_LEFT, g_Config.m_ClShowStartMenuImages ? "settings" : nullptr, IGraphics::CORNER_ALL, Button.h / 2.0f, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f)) || CheckHotKey(KEY_S))
 		NewPage = CMenus::PAGE_SETTINGS;
 
-	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
+	Menu.HSplitBottom(14.0f, &Menu, nullptr); // space
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_LocalServerButton;
 	Shimmer(Button, 2);
@@ -154,7 +157,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		GameClient()->m_LocalServer.RunServer({});
 	}
 
-	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
+	Menu.HSplitBottom(14.0f, &Menu, nullptr); // space
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_MapEditorButton;
 	Shimmer(Button, 3);
@@ -164,7 +167,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Input()->MouseModeRelative();
 	}
 
-	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
+	Menu.HSplitBottom(14.0f, &Menu, nullptr); // space
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_DemoButton;
 	Shimmer(Button, 4);
@@ -173,13 +176,40 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = CMenus::PAGE_DEMOS;
 	}
 
-	Menu.HSplitBottom(5.0f, &Menu, nullptr); // little space
+	Menu.HSplitBottom(14.0f, &Menu, nullptr); // space
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_PlayButton;
 	Shimmer(Button, 5);
 	if(GameClient()->m_Menus.DoButton_Menu(&s_PlayButton, Localize("Play", "Start menu"), 0, &Button, BUTTONFLAG_LEFT, g_Config.m_ClShowStartMenuImages ? "play_game" : nullptr, IGraphics::CORNER_ALL, Button.h / 2.0f, 0.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f)) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
 	{
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
+	}
+
+	// authors, always at the bottom
+	{
+		CUIRect Authors, First;
+		MainView.HSplitBottom(46.0f, nullptr, &Authors);
+		Authors.VSplitLeft(345.0f, nullptr, &Authors);
+		Authors.VSplitRight(145.0f, &Authors, nullptr);
+		Authors.HSplitTop(22.0f, &First, &Authors);
+		Authors.HSplitTop(20.0f, &Authors, nullptr);
+
+		const char *pAuthor = "клиент от: enterly1209-tg (enterSON1209-ddnet)";
+		const float TeeSize = 36.0f;
+		const float TextWidth = std::min(TextRender()->TextWidth(14.0f, pAuthor), First.w - TeeSize - 8.0f);
+		First.VMargin((First.w - TextWidth - TeeSize - 8.0f) / 2.0f, &First);
+		CUIRect Tee;
+		First.VSplitLeft(TeeSize, &Tee, &First);
+		First.VSplitLeft(8.0f, nullptr, &First);
+
+		// downloaded from the skin database if it is missing
+		CTeeRenderInfo Skin;
+		Skin.Apply(GameClient()->m_Skins.Find("catbl4ck"));
+		Skin.m_Size = TeeSize;
+		GameClient()->RenderTools()->RenderTee(CAnimState::GetIdle(), &Skin, EMOTE_NORMAL, vec2(1.0f, 0.0f), Tee.Center() + vec2(0.0f, 2.0f));
+
+		Ui()->DoLabel(&First, pAuthor, 14.0f, TEXTALIGN_ML);
+		Ui()->DoLabel(&Authors, "FAT: добавил колонизацию.", 14.0f, TEXTALIGN_MC);
 	}
 
 	// render version

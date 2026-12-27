@@ -48,8 +48,9 @@ void CWeather::OnReset()
 	m_Wetness = 0.0f;
 	m_PuddleLevel = 0.0f;
 	m_LastPuddleX = m_LastPuddleY = -1;
-	m_WasFrozen = false;
-	m_FrozenClientId = -1;
+	m_vRain.clear();
+	m_vSnowFlakes.clear();
+	m_vSplashes.clear();
 	m_Storm = false;
 	m_StormChange = 0.0f;
 	m_StormLevel = 0.0f;
@@ -138,6 +139,77 @@ void CWeather::UpdateShelter(const CScreenRect &World)
 				y++;
 		}
 	}
+}
+
+// a solid tile with room for a tee on top of it
+bool CWeather::IsRoof(vec2 Pos) const
+{
+	const int Width = Collision()->GetWidth();
+	const int Height = Collision()->GetHeight();
+	const int x = (int)std::floor(Pos.x / 32.0f);
+	int y = (int)std::floor(Pos.y / 32.0f);
+	if(x < 0 || y < 0 || x >= Width || y >= Height || (int)m_vReachable.size() != Width * Height || !Collision()->CheckPoint(Pos.x, Pos.y))
+		return false;
+	while(y >= 0 && Collision()->CheckPoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f))
+		y--;
+	return y >= 0 && m_vReachable[y * Width + x];
+}
+
+void CWeather::UpdateDrops(std::vector<vec2> &vDrops, int Count, vec2 Velocity, float Spread, float Delta, const CScreenRect &World, bool Splash)
+{
+	const float Left = World.m_TopLeft.x - 150.0f;
+	const float Width = World.m_BottomRight.x - World.m_TopLeft.x + 300.0f;
+	const float Top = World.m_TopLeft.y;
+	const float Height = World.m_BottomRight.y - Top;
+	const auto &&Above = [&](float Range) {
+		return vec2(Left + random_float() * Width, Top - 20.0f - random_float() * Range);
+	};
+	// new ones start above the screen, so it begins to rain from the top
+	while((int)vDrops.size() < Count)
+		vDrops.push_back(Above(Height));
+
+	size_t Kept = 0;
+	for(size_t i = 0; i < vDrops.size(); i++)
+	{
+		vec2 Pos = vDrops[i];
+		const vec2 Move = Velocity * (1.0f - Spread + 2.0f * Spread * Hash((int)i * 3 + 2)) * Delta;
+		const int Steps = (int)(length(Move) / 16.0f) + 1;
+		bool Landed = false;
+		for(int Step = 0; Step < Steps && !Landed; Step++)
+		{
+			Pos += Move / (float)Steps;
+			Landed = Pos.y >= Top && IsRoof(Pos);
+		}
+		if(Landed && Splash)
+			m_vSplashes.emplace_back(vec2(Pos.x, std::floor(Pos.y / 32.0f) * 32.0f), Client()->LocalTime());
+
+		bool Respawn = Landed || Pos.y > World.m_BottomRight.y + 100.0f;
+		if(!Respawn)
+		{
+			// the camera moved away: come back on the other side, but not below a roof
+			bool Placed = false;
+			if(Pos.x < Left || Pos.x > Left + Width)
+			{
+				Pos.x = Left + Wrap(Pos.x - Left, Width);
+				Placed = true;
+			}
+			if(Pos.y < Top - Height - 200.0f)
+			{
+				Pos.y = Top + random_float() * Height;
+				Placed = true;
+			}
+			Respawn = Placed && Sheltered(Pos);
+		}
+		if(Respawn)
+		{
+			// too many drops disappear when they are done, so the rain stops slowly
+			if((int)i >= Count)
+				continue;
+			Pos = Above(150.0f);
+		}
+		vDrops[Kept++] = Pos;
+	}
+	vDrops.resize(Kept);
 }
 
 bool CWeather::Sheltered(vec2 Pos) const
@@ -253,21 +325,14 @@ void CWeather::RenderSnow(const CScreenRect &World, vec2 FallDir, float Delta)
 {
 	const float Step = Delta * 0.35f;
 	m_Snow += std::clamp((float)g_Config.m_ClSnowMode - m_Snow, -Step, Step);
-	if(m_Snow <= 0.01f)
-		return;
-	m_SnowFall = std::fmod(m_SnowFall + Delta * (60.0f + 45.0f * m_Snow), 1000000.0f);
-	const float Width = World.m_BottomRight.x - World.m_TopLeft.x + 200.0f;
-	const float Height = World.m_BottomRight.y - World.m_TopLeft.y + 200.0f;
-	const vec2 Start = World.m_TopLeft - vec2(100.0f, 100.0f);
+	const int Count = m_Snow <= 0.01f ? 0 : (int)(m_Snow * m_Snow * 100.0f + m_Snow * 120.0f);
+	const float Speed = 60.0f + 45.0f * m_Snow;
+	UpdateDrops(m_vSnowFlakes, Count, vec2(Speed * FallDir.x / FallDir.y, Speed), 0.3f, Delta, World, false);
 	const float Now = Client()->LocalTime();
-	for(int i = 0; i < (int)(m_Snow * m_Snow * 100.0f + m_Snow * 120.0f); i++)
+	for(int i = 0; i < (int)m_vSnowFlakes.size(); i++)
 	{
-		const float Fall = m_SnowFall * (0.7f + 0.6f * Hash(i * 5 + 2));
-		const float Sway = std::sin(Now * (0.8f + Hash(i * 5 + 3)) + i) * 14.0f;
-		const vec2 Pos(
-			Start.x + Wrap(Hash(i * 5) * 4000.0f + Fall * FallDir.x / FallDir.y - Start.x, Width) + Sway,
-			Start.y + Wrap(Hash(i * 5 + 1) * 4000.0f + Fall - Start.y, Height));
-		if(Collision()->CheckPoint(Pos.x, Pos.y) || Sheltered(Pos))
+		const vec2 Pos = m_vSnowFlakes[i] + vec2(std::sin(Now * (0.8f + Hash(i * 5 + 3)) + i) * 14.0f, 0.0f);
+		if(Collision()->CheckPoint(Pos.x, Pos.y))
 			continue;
 		const float Size = 2.5f + 4.5f * Hash(i * 5 + 4);
 		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.55f + 0.4f * Hash(i));
@@ -399,7 +464,6 @@ void CWeather::OnRender()
 
 	const float Angle = g_Config.m_ClRainAngle * pi / 180.0f;
 	const vec2 FallDir(std::sin(Angle), std::cos(Angle));
-	m_Fall = std::fmod(m_Fall + Delta * (650.0f + 150.0f * m_Intensity), 1000000.0f);
 
 	// the own tee gets wet in the rain and needs 5 seconds to dry
 	const bool HasTee = GameClient()->m_Snap.m_pLocalCharacter != nullptr;
@@ -455,28 +519,24 @@ void CWeather::OnRender()
 		RenderPuddles(World);
 	RenderSnow(World, FallDir, Delta);
 
-	if(m_Intensity > 0.01f)
+	const float Count = m_Intensity <= 0.01f ? 0.0f : (m_Intensity <= 1.0f ? 220.0f * m_Intensity : (m_Intensity <= 2.0f ? 220.0f + 380.0f * (m_Intensity - 1.0f) : 600.0f + 700.0f * (m_Intensity - 2.0f)));
+	UpdateDrops(m_vRain, (int)Count, FallDir * (650.0f + 150.0f * m_Intensity), 0.15f, Delta, World, true);
+	for(int i = 0; i < (int)m_vRain.size(); i++)
 	{
-		const float Count = m_Intensity <= 1.0f ? 220.0f * m_Intensity : (m_Intensity <= 2.0f ? 220.0f + 380.0f * (m_Intensity - 1.0f) : 600.0f + 700.0f * (m_Intensity - 2.0f));
-		const vec2 Start = World.m_TopLeft - vec2(100.0f, 100.0f);
-		for(int i = 0; i < (int)Count; i++)
-		{
-			const float Fall = m_Fall * (0.85f + 0.3f * Hash(i * 3 + 2));
-			const vec2 Pos(
-				Start.x + Wrap(Hash(i * 3) * 4000.0f + Fall * FallDir.x - Start.x, Width),
-				Start.y + Wrap(Hash(i * 3 + 1) * 4000.0f + Fall * FallDir.y - Start.y, Height));
-			if(Collision()->CheckPoint(Pos.x, Pos.y) || Sheltered(Pos))
-				continue;
-			Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.5f + 0.35f * Hash(i));
-			DrawLine(Pos - FallDir * (22.0f + 14.0f * m_Intensity), Pos, 2.4f);
-			// splash on the ground
-			const vec2 Ground = Pos + FallDir * 14.0f;
-			if(Collision()->CheckPoint(Ground.x, Ground.y))
-			{
-				DrawLine(Pos + vec2(0.0f, 8.0f), Pos + vec2(-7.0f, 2.0f), 1.5f);
-				DrawLine(Pos + vec2(0.0f, 8.0f), Pos + vec2(7.0f, 2.0f), 1.5f);
-			}
-		}
+		const vec2 Pos = m_vRain[i];
+		// inside of the ceiling
+		if(Collision()->CheckPoint(Pos.x, Pos.y))
+			continue;
+		Graphics()->SetColor(0.7f, 0.8f, 1.0f, 0.5f + 0.35f * Hash(i));
+		DrawLine(Pos - FallDir * (22.0f + 14.0f * m_Intensity), Pos, 2.4f);
+	}
+	// splashes where drops hit a floor or a roof
+	m_vSplashes.erase(std::remove_if(m_vSplashes.begin(), m_vSplashes.end(), [&](const auto &Splash) { return Now - Splash.second > 0.12f; }), m_vSplashes.end());
+	Graphics()->SetColor(0.75f, 0.85f, 1.0f, 0.8f);
+	for(const auto &[Pos, Time] : m_vSplashes)
+	{
+		DrawLine(Pos, Pos + vec2(-7.0f, -6.0f), 1.5f);
+		DrawLine(Pos, Pos + vec2(7.0f, -6.0f), 1.5f);
 	}
 
 	// drops running down the wet tee
@@ -492,33 +552,23 @@ void CWeather::OnRender()
 	}
 	Graphics()->QuadsEnd();
 
-	// lightning when the own tee gets frozen
-	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
-	if(HasTee && LocalId >= 0)
-	{
-		const auto &Character = GameClient()->m_Snap.m_aCharacters[LocalId];
-		const bool Frozen = Character.m_HasExtendedData && Character.m_ExtendedData.m_FreezeEnd != 0;
-		// no strike after switching to a tee which is already frozen
-		if(Frozen && !m_WasFrozen && m_FrozenClientId == LocalId && g_Config.m_ClFreezeLightning && Now - m_BoltTime > 1.0f)
-			Strike(vec2(Tee.x + (random_float() - 0.5f) * 200.0f, World.m_TopLeft.y - 50.0f), Tee);
-		m_WasFrozen = Frozen;
-		m_FrozenClientId = LocalId;
-	}
-
 	// random lightning into a block while it rains
 	if((g_Config.m_ClRainLightning || m_Storm) && m_Intensity > 0.5f)
 	{
 		if(Now > m_NextRandomBolt)
 		{
-			// with a chance of 1% the lightning hits the own tee
+			// with a chance of 3% the lightning hits the own tee
 			const bool HitsTee = m_NextRandomBolt > 0.0f && g_Config.m_ClLightningKill && HasTee &&
-					     Client()->State() == IClient::STATE_ONLINE && random_float() < 0.01f;
+					     Client()->State() == IClient::STATE_ONLINE && random_float() < 0.03f;
 			if(HitsTee)
 			{
 				Strike(vec2(Tee.x + (random_float() - 0.5f) * 200.0f, World.m_TopLeft.y - 50.0f), Tee);
 				GameClient()->m_Chat.SendChat(0, "/kill");
 			}
-			const float x = mix(World.m_TopLeft.x, World.m_BottomRight.x, random_float());
+			float x = mix(World.m_TopLeft.x, World.m_BottomRight.x, random_float());
+			// the other ones keep away from the tee
+			if(HasTee && std::abs(x - Tee.x) < 80.0f)
+				x = Tee.x + (x < Tee.x ? -80.0f : 80.0f);
 			for(float y = World.m_TopLeft.y + 40.0f; !HitsTee && y < World.m_BottomRight.y; y += 16.0f)
 			{
 				if(Collision()->CheckPoint(x, y) && !Collision()->CheckPoint(x, y - 32.0f))
