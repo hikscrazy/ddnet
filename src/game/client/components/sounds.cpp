@@ -65,14 +65,14 @@ void CSounds::UpdateChannels()
 		Sound()->SetChannel(CSounds::CHN_GLOBAL, m_GameSoundVolume, 0.0f);
 	}
 
-	const float NewMapSoundVolume = g_Config.m_SndMapVolume / 100.0f;
+	const float NewMapSoundVolume = g_Config.m_ClHorror ? 0.0f : g_Config.m_SndMapVolume / 100.0f;
 	if(NewMapSoundVolume != m_MapSoundVolume)
 	{
 		m_MapSoundVolume = NewMapSoundVolume;
 		Sound()->SetChannel(CSounds::CHN_MAPSOUND, m_MapSoundVolume, 1.0f);
 	}
 
-	const float NewBackgroundMusicVolume = g_Config.m_SndBackgroundMusicVolume / 100.0f;
+	const float NewBackgroundMusicVolume = g_Config.m_ClHorror ? 0.0f : g_Config.m_SndBackgroundMusicVolume / 100.0f;
 	if(NewBackgroundMusicVolume != m_BackgroundMusicVolume)
 	{
 		m_BackgroundMusicVolume = NewBackgroundMusicVolume;
@@ -172,8 +172,36 @@ void CSounds::ClearQueue()
 	m_QueueWaitTime = time();
 }
 
+// the sounds which stay in the scary atmosphere: steps and weapons
+static bool Muted(int SetId)
+{
+	if(!g_Config.m_ClHorror)
+		return false;
+	switch(SetId)
+	{
+	case SOUND_PLAYER_JUMP:
+	case SOUND_PLAYER_AIRJUMP:
+	case SOUND_BODY_LAND:
+	case SOUND_PLAYER_SKID:
+	case SOUND_GUN_FIRE:
+	case SOUND_SHOTGUN_FIRE:
+	case SOUND_GRENADE_FIRE:
+	case SOUND_GRENADE_EXPLODE:
+	case SOUND_LASER_FIRE:
+	case SOUND_LASER_BOUNCE:
+	case SOUND_NINJA_FIRE:
+	case SOUND_HAMMER_FIRE:
+	case SOUND_HAMMER_HIT:
+		return false;
+	default:
+		return true;
+	}
+}
+
 void CSounds::Enqueue(int Channel, int SetId)
 {
+	if(Muted(SetId))
+		return;
 	if(GameClient()->m_SuppressEvents)
 		return;
 	if(m_QueuePos >= QUEUE_SIZE)
@@ -199,11 +227,15 @@ void CSounds::PlayAndRecord(int Channel, int SetId, float Volume, vec2 Position)
 
 void CSounds::Play(int Channel, int SetId, float Volume)
 {
+	if(Muted(SetId))
+		return;
 	PlaySample(Channel, GetSampleId(SetId), 0, Volume);
 }
 
 void CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
 {
+	if(Muted(SetId))
+		return;
 	PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);
 }
 

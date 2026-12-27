@@ -340,6 +340,9 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleBackground, &g_Config.m_ClBubbleBackground, &Option, "Чат: темнота фона", 0, 100);
 		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClHorror, "Страшная атмосфера", g_Config.m_ClHorror, &Option))
+			g_Config.m_ClHorror ^= 1;
+		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClBubbleOwn, "Чат: показывать мои сообщения", g_Config.m_ClBubbleOwn, &Option))
 			g_Config.m_ClBubbleOwn ^= 1;
 	}

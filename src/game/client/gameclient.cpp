@@ -144,6 +144,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Items,
 					      &m_Ghost,
 					      &m_Players,
+					      &m_Horror,
 					      &m_MapLayersForeground,
 					      &m_Colonization,
 					      &m_Particles.m_RenderExplosions,

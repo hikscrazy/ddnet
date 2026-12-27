@@ -1251,6 +1251,11 @@ set(EXPECTED_DATA
   audio/hook_noattach-01.wv
   audio/hook_noattach-02.wv
   audio/hook_noattach-03.wv
+  audio/horror_breath.opus
+  audio/horror_scare.opus
+  audio/horror_scream1.opus
+  audio/horror_scream2.opus
+  audio/horror_wind.opus
   audio/menu_tab.opus
   audio/music_menu.wv
   audio/sfx_ctf_cap_pl.wv
@@ -2695,6 +2700,8 @@ if(CLIENT)
     components/freezebars.h
     components/ghost.cpp
     components/ghost.h
+    components/horror.cpp
+    components/horror.h
     components/hud.cpp
     components/hud.h
     components/important_alert.cpp

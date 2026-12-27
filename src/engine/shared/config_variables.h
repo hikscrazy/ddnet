@@ -258,6 +258,7 @@ MACRO_CONFIG_INT(ClFogOpacity, cl_fog_opacity, 0, 0, 100, CFGFLAG_CLIENT | CFGFL
 MACRO_CONFIG_INT(ClFogDistance, cl_fog_distance, 8, 0, 30, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Clear view around the camera in tiles")
 MACRO_CONFIG_INT(ClFogSoftness, cl_fog_softness, 8, 1, 30, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Width of the fade into the fog in tiles")
 MACRO_CONFIG_INT(ClFogRainOnly, cl_fog_rain_only, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Fog only while it rains")
+MACRO_CONFIG_INT(ClHorror, cl_horror, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Scary atmosphere: only steps and weapons, wind, screams and something behind the tee")
 MACRO_CONFIG_INT(ClDeveloper, cl_developer, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the developer label (needs the developer password)")
 MACRO_CONFIG_STR(ClDevPassword, cl_dev_password, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Developer password")
 MACRO_CONFIG_INT(ClAutoReply, cl_auto_reply, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Answer automatically when mentioned with a known word")

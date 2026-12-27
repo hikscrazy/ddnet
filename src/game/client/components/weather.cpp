@@ -219,7 +219,7 @@ void CWeather::OnStateChange(int NewState, int OldState)
 void CWeather::UpdateSound()
 {
 	const float Volume = std::min(m_Intensity / 3.0f, 1.0f) * g_Config.m_ClRainVolume / 100.0f;
-	const bool Wanted = g_Config.m_SndEnable && Volume > 0.01f && m_RainSample >= 0;
+	const bool Wanted = g_Config.m_SndEnable && !g_Config.m_ClHorror && Volume > 0.01f && m_RainSample >= 0;
 	if(Wanted && (!m_RainPlaying || !Sound()->IsPlaying(m_RainSample)))
 	{
 		m_RainVoice = Sound()->Play(CSounds::CHN_GLOBAL, m_RainSample, ISound::FLAG_LOOP, Volume);
@@ -260,7 +260,7 @@ void CWeather::Strike(vec2 Top, vec2 Target)
 	m_vBoltWidth.clear();
 	AddSegments(Top, Target, 2.0f + g_Config.m_ClLightningStrength * 2.2f, 5);
 	m_BoltTime = Client()->LocalTime();
-	if(g_Config.m_SndEnable && m_ThunderSample >= 0)
+	if(!g_Config.m_ClHorror && g_Config.m_SndEnable && m_ThunderSample >= 0)
 		Sound()->Play(CSounds::CHN_GLOBAL, m_ThunderSample, 0, 0.3f + g_Config.m_ClLightningStrength * 0.07f);
 }
 
@@ -417,7 +417,7 @@ void CWeather::RenderSun(const CScreenRect &World)
 
 void CWeather::PlayTabSound()
 {
-	if(g_Config.m_SndEnable && m_TabSample >= 0)
+	if(!g_Config.m_ClHorror && g_Config.m_SndEnable && m_TabSample >= 0)
 		Sound()->Play(CSounds::CHN_GUI, m_TabSample, 0, 0.8f);
 }
 
@@ -512,7 +512,7 @@ void CWeather::OnRender()
 		{
 			m_Wetness = 1.0f;
 			// splash once when stepping into the puddle
-			if((TileX != m_LastPuddleX || TileY != m_LastPuddleY) && g_Config.m_SndEnable && m_SplashSample >= 0)
+			if(!g_Config.m_ClHorror && (TileX != m_LastPuddleX || TileY != m_LastPuddleY) && g_Config.m_SndEnable && m_SplashSample >= 0)
 				Sound()->Play(CSounds::CHN_GLOBAL, m_SplashSample, 0, 0.7f);
 			m_LastPuddleX = TileX;
 			m_LastPuddleY = TileY;
