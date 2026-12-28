@@ -504,7 +504,7 @@ void CMenus::RenderShop(CUIRect MainView)
 	Row.VSplitLeft(220.0f, &Button, &Label);
 	if(DoButton_Menu(&s_DefaultButton, "Вернуть стандартные", 0, &Button))
 		Shop.ApplyDefault(s_Category);
-	str_format(aBuf, sizeof(aBuf), "  Убийство: +%d, череп (ударь молотком): +%d", CShop::KILL_REWARD, CShop::SKULL_REWARD);
+	str_format(aBuf, sizeof(aBuf), "  Удар/хук: +%d, убийство: +%d, череп: +%d", CShop::HIT_REWARD, CShop::KILL_REWARD, CShop::SKULL_REWARD);
 	Ui()->DoLabel(&Label, aBuf, 12.0f, TEXTALIGN_ML);
 
 	const int Columns = 3;

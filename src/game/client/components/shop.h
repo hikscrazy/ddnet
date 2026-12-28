@@ -26,6 +26,8 @@ public:
 	};
 	static constexpr int KILL_REWARD = 10;
 	static constexpr int SKULL_REWARD = 30;
+	static constexpr int HIT_REWARD = 3;
+	static constexpr int FIGURE_REWARD = 5;
 
 	struct CPack
 	{
@@ -64,6 +66,7 @@ public:
 	bool Buy(int Pack);
 	void Apply(int Pack);
 	void ApplyDefault(int Category);
+	void AddCoins(int Coins);
 
 private:
 	struct CSkull
@@ -74,6 +77,8 @@ private:
 	std::vector<CSkull> m_vSkulls;
 	float m_NextSkull = 0.0f;
 	int m_LastAttackTick = -1;
+	int m_LastHooked = -1;
+	int m_LastDummy = 0;
 	IGraphics::CTextureHandle m_SkullTexture;
 
 	float m_RewardTime = -10.0f;
@@ -83,7 +88,7 @@ private:
 	IGraphics::CTextureHandle m_aTextures[NUM_PACKS];
 	bool m_aFailed[NUM_PACKS] = {false};
 
-	void AddCoins(int Coins);
+	bool Own(int ClientId) const;
 	void LoadCategory(int Category, const char *pName);
 	static void CachePath(int Pack, char *pBuffer, int BufferSize);
 };

@@ -53,6 +53,8 @@ void CHorror::OnInit()
 
 void CHorror::Silence()
 {
+	m_Glitch = 0.0f;
+	m_LastAttackTick = -1;
 	if(m_WindPlaying)
 		Sound()->StopVoice(m_WindVoice);
 	m_WindPlaying = false;
@@ -60,6 +62,8 @@ void CHorror::Silence()
 		Sound()->StopVoice(m_BreathVoice);
 	m_Ghost = false;
 	m_NextScream = m_NextGhost = 0.0f;
+	m_Glitch = 0.0f;
+	m_LastAttackTick = -1;
 }
 
 void CHorror::OnReset()
@@ -74,6 +78,7 @@ void CHorror::OnMapLoad()
 	for(bool &Placed : m_aShardPlaced)
 		Placed = false;
 	m_NextPlace = 0.0f;
+	m_Ghost = false;
 }
 
 void CHorror::PlayUi(int Sample, float Volume)
@@ -156,27 +161,30 @@ void CHorror::DrawBlood(const CUIRect &Rect, const void *pId) const
 	}
 }
 
-void CHorror::FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const
+static bool DeadlyTile(const CCollision *pCollision, vec2 Pos)
+{
+	const auto &&Deadly = [](int Tile) { return Tile == TILE_DEATH || Tile == TILE_FREEZE || Tile == TILE_DFREEZE || Tile == TILE_LFREEZE; };
+	return Deadly(pCollision->GetTile((int)Pos.x, (int)Pos.y)) || Deadly(pCollision->GetFrontTile((int)Pos.x, (int)Pos.y));
+}
+
+static vec2 TileCenter(int Index, int Width)
+{
+	return vec2((Index % Width) * 32.0f + 16.0f, (Index / Width) * 32.0f + 16.0f);
+}
+
+// all free tiles which are connected with the start, the nearest first
+void CHorror::Flood(vec2 Start, int MaxDistance, std::vector<int> &vDistance, std::vector<int> &vParent, std::vector<int> &vOrder) const
 {
 	const int Width = Collision()->GetWidth();
 	const int Height = Collision()->GetHeight();
-	const vec2 Tee = GameClient()->m_LocalCharacterPos;
-	const auto &&Center = [](int x, int y) { return vec2(x * 32.0f + 16.0f, y * 32.0f + 16.0f); };
-	const auto &&Deadly = [](int Tile) { return Tile == TILE_DEATH || Tile == TILE_FREEZE || Tile == TILE_DFREEZE || Tile == TILE_LFREEZE; };
-	const auto &&Open = [&](int x, int y) {
-		const vec2 Pos = Center(x, y);
-		return !Collision()->CheckPoint(Pos.x, Pos.y) && !Deadly(Collision()->GetTile((int)Pos.x, (int)Pos.y)) && !Deadly(Collision()->GetFrontTile((int)Pos.x, (int)Pos.y));
-	};
-	std::vector<int> vDistance(Width * Height, -1);
-	std::vector<int> vQueue = {std::clamp((int)(Tee.y / 32.0f), 0, Height - 1) * Width + std::clamp((int)(Tee.x / 32.0f), 0, Width - 1)};
-	vDistance[vQueue[0]] = 0;
-	vSpots.clear();
-	for(size_t Head = 0; Head < vQueue.size(); Head++)
+	vDistance.assign(Width * Height, -1);
+	vParent.assign(Width * Height, -1);
+	vOrder = {std::clamp((int)(Start.y / 32.0f), 0, Height - 1) * Width + std::clamp((int)(Start.x / 32.0f), 0, Width - 1)};
+	vDistance[vOrder[0]] = 0;
+	for(size_t Head = 0; Head < vOrder.size(); Head++)
 	{
-		const int Index = vQueue[Head];
+		const int Index = vOrder[Head];
 		const int x = Index % Width, y = Index / Width;
-		if(vDistance[Index] >= MinDistance && y + 1 < Height && Collision()->CheckPoint(Center(x, y + 1).x, Center(x, y + 1).y))
-			vSpots.push_back(Center(x, y));
 		if(vDistance[Index] >= MaxDistance)
 			continue;
 		const int aaNext[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
@@ -185,12 +193,28 @@ void CHorror::FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDista
 			if(aNext[0] < 0 || aNext[1] < 0 || aNext[0] >= Width || aNext[1] >= Height)
 				continue;
 			const int Next = aNext[1] * Width + aNext[0];
-			if(vDistance[Next] < 0 && Open(aNext[0], aNext[1]))
+			const vec2 Pos = TileCenter(Next, Width);
+			if(vDistance[Next] < 0 && !Collision()->CheckPoint(Pos.x, Pos.y) && !DeadlyTile(Collision(), Pos))
 			{
 				vDistance[Next] = vDistance[Index] + 1;
-				vQueue.push_back(Next);
+				vParent[Next] = Index;
+				vOrder.push_back(Next);
 			}
 		}
+	}
+}
+
+void CHorror::FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const
+{
+	const int Width = Collision()->GetWidth();
+	std::vector<int> vDistance, vParent, vOrder;
+	Flood(GameClient()->m_LocalCharacterPos, MaxDistance, vDistance, vParent, vOrder);
+	vSpots.clear();
+	for(const int Index : vOrder)
+	{
+		const vec2 Pos = TileCenter(Index, Width);
+		if(vDistance[Index] >= MinDistance && Collision()->CheckPoint(Pos.x, Pos.y + 32.0f))
+			vSpots.push_back(Pos);
 	}
 }
 
@@ -241,6 +265,33 @@ void CHorror::RenderTint(float Width, float Height)
 	if(!g_Config.m_ClHorror)
 		return;
 	Graphics()->DrawRect(0.0f, 0.0f, Width, Height, ColorRGBA(0.45f, 0.0f, 0.0f, 0.13f), IGraphics::CORNER_NONE, 0.0f);
+
+	if(m_Glitch > 0.0f)
+	{
+		// torn stripes and blocks which change 16 times a second
+		unsigned Seed = (unsigned)(Client()->GlobalTime() * 16.0f) * 2654435761u + 1;
+		const auto &&Random = [&Seed]() {
+			Seed ^= Seed << 13;
+			Seed ^= Seed >> 17;
+			Seed ^= Seed << 5;
+			return (Seed % 1000) / 1000.0f;
+		};
+		const ColorRGBA aColors[4] = {ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f), ColorRGBA(0.0f, 0.9f, 0.9f, 1.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f), ColorRGBA(0.8f, 0.8f, 0.8f, 1.0f)};
+		const int Stripes = 3 + (int)(m_Glitch * 28.0f);
+		for(int i = 0; i < Stripes; i++)
+		{
+			ColorRGBA Color = aColors[(int)(Random() * 3.99f)];
+			Color.a = 0.15f + 0.45f * m_Glitch * Random();
+			const bool Block = Random() < 0.2f;
+			const float w = Block ? 10.0f + Random() * 50.0f : Width * (0.3f + Random() * 0.7f);
+			const float x = Random() * (Width - w * 0.5f) - w * 0.25f;
+			const float y = Random() * Height;
+			const float h = Block ? 4.0f + Random() * 18.0f : 0.6f + Random() * 3.5f * m_Glitch;
+			Graphics()->DrawRect(x, y, w, h, Color, IGraphics::CORNER_NONE, 0.0f);
+		}
+		if(Random() < 0.12f * m_Glitch)
+			Graphics()->DrawRect(0.0f, 0.0f, Width, Height, ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f * m_Glitch), IGraphics::CORNER_NONE, 0.0f);
+	}
 
 	if(!g_Config.m_ClHorrorBroken || !GameClient()->m_Snap.m_pLocalCharacter)
 		return;
@@ -356,9 +407,142 @@ void CHorror::Steps()
 	}
 }
 
+// a way for the figure to a random place near the own tee
+bool CHorror::NewPath()
+{
+	std::vector<vec2> vSpots;
+	FindSpots(vSpots, 1, 30);
+	if(vSpots.empty())
+		return false;
+	const int Width = Collision()->GetWidth();
+	std::vector<int> vDistance, vParent, vOrder;
+	Flood(m_GhostCore.m_Pos, 90, vDistance, vParent, vOrder);
+	for(int Try = 0; Try < 10; Try++)
+	{
+		const vec2 Target = vSpots[std::min((size_t)(random_float() * vSpots.size()), vSpots.size() - 1)];
+		int Index = (int)(Target.y / 32.0f) * Width + (int)(Target.x / 32.0f);
+		if(vDistance[Index] < 4)
+			continue;
+		m_vPath.clear();
+		for(; Index >= 0; Index = vParent[Index])
+			m_vPath.push_back(TileCenter(Index, Width));
+		std::reverse(m_vPath.begin(), m_vPath.end());
+		m_PathAt = 0;
+		m_StuckTicks = 0;
+		return true;
+	}
+	return false;
+}
+
+bool CHorror::SpawnGhost()
+{
+	const vec2 Tee = GameClient()->m_LocalCharacterPos;
+	std::vector<vec2> vSpots;
+	FindSpots(vSpots, 10, 35);
+	// not right next to the tee behind a wall
+	vSpots.erase(std::remove_if(vSpots.begin(), vSpots.end(), [&](vec2 Spot) { return distance(Spot, Tee) < 320.0f; }), vSpots.end());
+	if(vSpots.empty())
+		return false;
+	m_GhostCore.Init(nullptr, Collision());
+	m_GhostCore.Reset();
+	m_GhostCore.m_Tuning = CTuningParams();
+	m_GhostCore.m_Input = CNetObj_PlayerInput{};
+	m_GhostCore.m_Input.m_TargetY = -1;
+	m_GhostCore.m_Pos = vSpots[std::min((size_t)(random_float() * vSpots.size()), vSpots.size() - 1)];
+	m_GhostPos = m_GhostLastPos = m_GhostCore.m_Pos;
+	m_vPath.clear();
+	m_PathAt = 0;
+	m_TickTime = 0.0f;
+	m_Stuck = m_StuckTicks = m_HookTicks = m_HookPause = m_PathWait = 0;
+	return true;
+}
+
+// one tick: the figure presses left, right, jump and hook like a player
+void CHorror::TickGhost()
+{
+	CCharacterCore &Core = m_GhostCore;
+	m_GhostLastPos = Core.m_Pos;
+
+	// how far on the way it is
+	const size_t Last = m_vPath.size();
+	for(size_t i = std::min(Last, m_PathAt + 9); i > m_PathAt + 1; i--)
+	{
+		if(distance(Core.m_Pos, m_vPath[i - 1]) < 48.0f)
+		{
+			m_PathAt = i - 1;
+			m_StuckTicks = 0;
+			break;
+		}
+	}
+	if(m_PathWait > 0)
+		m_PathWait--;
+	if((m_PathAt + 1 >= Last || ++m_StuckTicks > 150) && m_PathWait == 0)
+	{
+		m_Stuck = m_StuckTicks > 150 ? m_Stuck + 1 : 0;
+		if(m_Stuck > 3)
+		{
+			m_Ghost = SpawnGhost();
+			return;
+		}
+		// not every tick if there is no way, searching takes time
+		m_PathWait = 50;
+		NewPath();
+	}
+
+	// the farthest point of the way which is visible from here
+	vec2 Aim = m_vPath.empty() ? Core.m_Pos : m_vPath[std::min(m_PathAt + 1, m_vPath.size() - 1)];
+	for(size_t i = m_PathAt + 2; i < std::min(m_vPath.size(), m_PathAt + 8); i++)
+	{
+		if(!Collision()->IntersectLine(Core.m_Pos, m_vPath[i], nullptr, nullptr))
+			Aim = m_vPath[i];
+	}
+	const vec2 Way = Aim - Core.m_Pos;
+	const bool Grounded = Collision()->IsOnGround(Core.m_Pos, CCharacterCore::PhysicalSize());
+	Core.m_Input.m_Direction = Way.x > 10.0f ? 1 : (Way.x < -10.0f ? -1 : 0);
+	const bool Wall = Core.m_Input.m_Direction != 0 && Collision()->CheckPoint(Core.m_Pos.x + Core.m_Input.m_Direction * 30.0f, Core.m_Pos.y);
+	const bool Jump = (Grounded && (Way.y < -24.0f || Wall)) || (!Grounded && Core.m_Vel.y > 1.0f && (Way.y < -40.0f || Wall));
+	// jump has to be released before the next one
+	Core.m_Input.m_Jump = Jump && !Core.m_Input.m_Jump;
+
+	if(Core.m_Input.m_Hook)
+	{
+		// let go when high enough, after a while or when it did not catch
+		if(++m_HookTicks > 45 || Core.m_Pos.y < Aim.y - 16.0f || Core.m_HookState == HOOK_RETRACTED || (m_HookTicks > 10 && Core.m_HookState != HOOK_GRABBED))
+		{
+			Core.m_Input.m_Hook = 0;
+			m_HookPause = 20;
+		}
+	}
+	else if(m_HookPause > 0)
+	{
+		m_HookPause--;
+	}
+	else if(Way.y < -70.0f || (!Grounded && Way.y < 30.0f) || random_float() < 0.01f)
+	{
+		const vec2 Target(Way.x + Core.m_Input.m_Direction * 60.0f, std::min(Way.y, 0.0f) - 130.0f);
+		if(Collision()->IntersectLine(Core.m_Pos, Core.m_Pos + normalize(Target) * 370.0f, nullptr, nullptr))
+		{
+			Core.m_Input.m_TargetX = (int)Target.x;
+			Core.m_Input.m_TargetY = (int)Target.y;
+			Core.m_Input.m_Hook = 1;
+			m_HookTicks = 0;
+		}
+	}
+
+	Core.Tick(true);
+	Core.Move();
+	Core.Quantize();
+
+	// fallen into death or freeze: it comes back somewhere else
+	if(DeadlyTile(Collision(), Core.m_Pos) || Core.m_Pos.x < 0.0f || Core.m_Pos.y < 0.0f || Core.m_Pos.x > Collision()->GetWidth() * 32.0f || Core.m_Pos.y > Collision()->GetHeight() * 32.0f)
+		m_Ghost = SpawnGhost();
+}
+
 void CHorror::Ghost(float Now, float Delta)
 {
-	if(!GameClient()->m_Snap.m_pLocalCharacter)
+	const CNetObj_Character *pCharacter = GameClient()->m_Snap.m_pLocalCharacter;
+	m_Glitch = 0.0f;
+	if(!pCharacter)
 	{
 		if(m_Ghost)
 			Sound()->StopVoice(m_BreathVoice);
@@ -366,26 +550,31 @@ void CHorror::Ghost(float Now, float Delta)
 		return;
 	}
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
-	const vec2 Aim = GameClient()->m_Controls.m_aMousePos[g_Config.m_ClDummy];
+	const bool Attacked = pCharacter->m_Weapon == WEAPON_HAMMER && m_LastAttackTick >= 0 && pCharacter->m_AttackTick != m_LastAttackTick;
+	m_LastAttackTick = pCharacter->m_AttackTick;
 
-	// it stands somewhere on the map, at a place where a tee can get to
 	if(!m_Ghost)
 	{
 		if(Now < m_NextGhost)
 			return;
-		std::vector<vec2> vSpots;
-		FindSpots(vSpots, 8, 30);
-		// not right next to the tee behind a wall
-		vSpots.erase(std::remove_if(vSpots.begin(), vSpots.end(), [&](vec2 Spot) { return distance(Spot, Tee) < 250.0f; }), vSpots.end());
-		if(vSpots.empty())
+		m_Ghost = SpawnGhost();
+		if(!m_Ghost)
 		{
-			m_NextGhost = Now + 5.0f;
+			m_NextGhost = Now + 3.0f;
 			return;
 		}
-		m_GhostPos = vSpots[std::min((size_t)(random_float() * vSpots.size()), vSpots.size() - 1)];
-		m_Ghost = true;
-		m_GhostSince = m_NextBreath = Now;
+		m_NextBreath = Now;
 	}
+
+	m_TickTime += Delta;
+	for(int i = 0; i < 6 && m_TickTime >= 0.02f && m_Ghost; i++)
+	{
+		m_TickTime -= 0.02f;
+		TickGhost();
+	}
+	if(!m_Ghost)
+		return;
+	m_GhostPos = mix(m_GhostLastPos, m_GhostCore.m_Pos, std::clamp(m_TickTime / 0.02f, 0.0f, 1.0f));
 
 	if(Now >= m_NextBreath)
 	{
@@ -394,17 +583,57 @@ void CHorror::Ghost(float Now, float Delta)
 		m_NextBreath = Now + 4.5f;
 	}
 
-	const float Distance = distance(Tee, m_GhostPos);
-	const bool Looked = Now - m_GhostSince > 1.0f && Distance < 550.0f && length(Aim) > 1.0f && Distance > 1.0f && dot(normalize(Aim), normalize(m_GhostPos - Tee)) > 0.96f;
-	const bool Caught = Looked || Distance < 100.0f;
-	if(Caught || Now - m_GhostSince > 40.0f)
+	m_Glitch = std::clamp((380.0f - distance(Tee, m_GhostPos)) / 300.0f, 0.0f, 1.0f);
+
+	// only a hit with the hammer makes it disappear
+	const vec2 Mouse = GameClient()->m_Controls.m_aMousePos[g_Config.m_ClDummy];
+	const vec2 Hit = Tee + (length(Mouse) > 0.1f ? normalize(Mouse) : vec2(1.0f, 0.0f)) * 21.0f;
+	if(Attacked && distance(Hit, m_GhostPos) < 52.0f)
 	{
 		Sound()->StopVoice(m_BreathVoice);
-		if(Caught)
-			PlayScare();
+		PlayScare();
+		GameClient()->m_Shop.AddCoins(CShop::FIGURE_REWARD);
 		m_Ghost = false;
-		m_NextGhost = Now + (Caught ? 20.0f + random_float() * 40.0f : 3.0f + random_float() * 10.0f);
+		m_Glitch = 0.0f;
+		m_NextGhost = Now + 4.0f + random_float() * 8.0f;
 	}
+}
+
+// a black tee, half visible, with its hook
+void CHorror::RenderGhost()
+{
+	const CCharacterCore &Core = m_GhostCore;
+	if(Core.m_HookState == HOOK_FLYING || Core.m_HookState == HOOK_GRABBED)
+	{
+		const vec2 Side = length(Core.m_HookPos - m_GhostPos) > 0.1f ? normalize(Core.m_HookPos - m_GhostPos) : vec2(1.0f, 0.0f);
+		const vec2 Offset(-Side.y * 3.0f, Side.x * 3.0f);
+		const vec2 A = m_GhostPos + Offset, B = m_GhostPos - Offset, D = Core.m_HookPos + Offset, E = Core.m_HookPos - Offset;
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.55f);
+		const IGraphics::CFreeformItem Chain(A.x, A.y, B.x, B.y, D.x, D.y, E.x, E.y);
+		Graphics()->QuadsDrawFreeform(&Chain, 1);
+		Graphics()->QuadsEnd();
+	}
+
+	const bool InAir = !Collision()->IsOnGround(Core.m_Pos, CCharacterCore::PhysicalSize());
+	CAnimState State;
+	State.Set(&g_pData->m_aAnimations[ANIM_BASE], 0.0f);
+	if(InAir)
+		State.Add(&g_pData->m_aAnimations[ANIM_INAIR], 0.0f, 1.0f);
+	else if(std::abs(Core.m_Vel.x) < 1.0f)
+		State.Add(&g_pData->m_aAnimations[ANIM_IDLE], 0.0f, 1.0f);
+	else
+		State.Add(&g_pData->m_aAnimations[ANIM_WALK], std::fmod(std::abs(m_GhostPos.x), 100.0f) / 100.0f, 1.0f);
+
+	CTeeRenderInfo Info;
+	Info.Apply(GameClient()->m_Skins.Find("default"));
+	Info.m_CustomColoredSkin = true;
+	Info.m_ColorBody = ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f);
+	Info.m_ColorFeet = ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f);
+	Info.m_Size = 64.0f;
+	const float Facing = Core.m_Vel.x != 0.0f ? Core.m_Vel.x : GameClient()->m_LocalCharacterPos.x - m_GhostPos.x;
+	RenderTools()->RenderTee(&State, &Info, EMOTE_ANGRY, vec2(Facing > 0.0f ? 1.0f : -1.0f, 0.0f), m_GhostPos, 0.6f);
 }
 
 void CHorror::OnRender()
@@ -433,7 +662,7 @@ void CHorror::OnRender()
 	if(m_NextScream <= 0.0f)
 	{
 		m_NextScream = Now + 12.0f + random_float() * 20.0f;
-		m_NextGhost = Now + 15.0f + random_float() * 25.0f;
+		m_NextGhost = Now + 5.0f + random_float() * 5.0f;
 	}
 
 	if(g_Config.m_SndEnable && m_WindSample >= 0 && (!m_WindPlaying || !Sound()->IsPlaying(m_WindSample)))
@@ -495,18 +724,7 @@ void CHorror::OnRender()
 		Graphics()->QuadsEnd();
 	}
 
-	if(!m_Ghost)
-	{
-		Graphics()->MapScreen(Previous);
-		return;
-	}
-	// a black tee, half visible
-	CTeeRenderInfo Info;
-	Info.Apply(GameClient()->m_Skins.Find("default"));
-	Info.m_CustomColoredSkin = true;
-	Info.m_ColorBody = ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f);
-	Info.m_ColorFeet = ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f);
-	Info.m_Size = 64.0f;
-	RenderTools()->RenderTee(CAnimState::GetIdle(), &Info, EMOTE_ANGRY, vec2(GameClient()->m_LocalCharacterPos.x > m_GhostPos.x ? 1.0f : -1.0f, 0.0f), m_GhostPos, 0.6f);
+	if(m_Ghost)
+		RenderGhost();
 	Graphics()->MapScreen(Previous);
 }

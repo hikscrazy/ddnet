@@ -67,6 +67,7 @@ void CShop::OnMapLoad()
 void CShop::OnReset()
 {
 	m_LastAttackTick = -1;
+	m_LastHooked = -1;
 	m_RewardTime = -10.0f;
 }
 
@@ -82,12 +83,15 @@ void CShop::OnKill(int Killer, int Victim, int Weapon)
 	if(Client()->State() != IClient::STATE_ONLINE || Weapon == WEAPON_GAME || Weapon == WEAPON_SELF)
 		return;
 	const int Local = GameClient()->m_Snap.m_LocalClientId;
-	if(Local < 0 || Killer != Local || Victim == Local || Victim < 0)
-		return;
 	// killing the own dummy does not count
-	if(Victim == GameClient()->m_aLocalIds[0] || (Client()->DummyConnected() && Victim == GameClient()->m_aLocalIds[1]))
+	if(Local < 0 || Killer != Local || Victim < 0 || Own(Victim))
 		return;
 	AddCoins(KILL_REWARD);
+}
+
+bool CShop::Own(int ClientId) const
+{
+	return ClientId == GameClient()->m_Snap.m_LocalClientId || ClientId == GameClient()->m_aLocalIds[0] || (Client()->DummyConnected() && ClientId == GameClient()->m_aLocalIds[1]);
 }
 
 bool CShop::Owned(int Pack) const
@@ -243,6 +247,19 @@ void CShop::OnRender()
 			m_NextSkull = Now + 45.0f + random_float() * 75.0f;
 		}
 
+		// the values of the other tee must not count after switching to the dummy
+		if(m_LastDummy != g_Config.m_ClDummy)
+		{
+			m_LastDummy = g_Config.m_ClDummy;
+			m_LastAttackTick = -1;
+			m_LastHooked = pCharacter->m_HookedPlayer;
+		}
+
+		// hooking another tee
+		if(pCharacter->m_HookedPlayer >= 0 && pCharacter->m_HookedPlayer != m_LastHooked && !Own(pCharacter->m_HookedPlayer))
+			AddCoins(HIT_REWARD);
+		m_LastHooked = pCharacter->m_HookedPlayer;
+
 		// a new hit with the hammer
 		if(pCharacter->m_Weapon == WEAPON_HAMMER && pCharacter->m_AttackTick != m_LastAttackTick && m_LastAttackTick >= 0)
 		{
@@ -255,6 +272,15 @@ void CShop::OnRender()
 					Skull.m_Broken = Now;
 					AddCoins(SKULL_REWARD);
 					GameClient()->m_Horror.PlayCrack(0.8f);
+				}
+			}
+			for(int i = 0; i < MAX_CLIENTS; i++)
+			{
+				const auto &Other = GameClient()->m_Snap.m_aCharacters[i];
+				if(Other.m_Active && !Own(i) && distance(Hit, vec2(Other.m_Cur.m_X, Other.m_Cur.m_Y)) < 46.0f)
+				{
+					AddCoins(HIT_REWARD);
+					break;
 				}
 			}
 		}

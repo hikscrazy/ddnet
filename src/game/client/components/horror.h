@@ -9,11 +9,12 @@
 
 #include <game/client/component.h>
 #include <game/client/ui_rect.h>
+#include <game/gamecore.h>
 
 #include <vector>
 
-// Scary atmosphere: wind, distant screams, breathing behind the own tee together
-// with a dark figure which disappears when the tee looks at it, and steps.
+// Scary atmosphere: wind, distant screams, breathing, a dark figure
+// which walks over the map until the tee hits it, and steps.
 class CHorror : public CComponent
 {
 	int m_WindSample = -1;
@@ -31,9 +32,25 @@ class CHorror : public CComponent
 	float m_NextScream = 0.0f;
 	float m_NextGhost = 0.0f;
 	float m_NextBreath = 0.0f;
-	float m_GhostSince = 0.0f;
 	bool m_Ghost = false;
-	vec2 m_GhostPos = vec2(0.0f, 0.0f);
+	// the figure is a tee with the normal physics, so it only gets where a tee gets
+	CCharacterCore m_GhostCore;
+	vec2 m_GhostPos = vec2(0.0f, 0.0f); // for drawing, between two ticks
+	vec2 m_GhostLastPos = vec2(0.0f, 0.0f);
+	std::vector<vec2> m_vPath;
+	size_t m_PathAt = 0;
+	float m_TickTime = 0.0f;
+	int m_StuckTicks = 0;
+	int m_Stuck = 0;
+	int m_PathWait = 0;
+	int m_HookTicks = 0;
+	int m_HookPause = 0;
+	int m_LastAttackTick = -1;
+	float m_Glitch = 0.0f; // how much the screen is broken near the figure
+	bool SpawnGhost();
+	bool NewPath();
+	void TickGhost();
+	void RenderGhost();
 
 	// the pieces of the broken button on the map
 	vec2 m_aShardPos[4];
@@ -60,8 +77,9 @@ class CHorror : public CComponent
 	void Ghost(float Now, float Delta);
 
 public:
-	// reachable places where a tee can stand, by the way to them from the own tee
+	// reachable places where a tee can stand, by the way to them from the start
 	void FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const;
+	void Flood(vec2 Start, int MaxDistance, std::vector<int> &vDistance, std::vector<int> &vParent, std::vector<int> &vOrder) const;
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnReset() override;
