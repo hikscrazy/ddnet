@@ -810,6 +810,7 @@ void CGameClient::OnRender()
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnRender();
 	Ui()->OnRenderTooltip();
+	m_Horror.RenderBlackout();
 
 	// clear all events/input for this frame
 	Input()->Clear();

@@ -5,6 +5,7 @@
 #include <engine/client.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
 
 #include <generated/client_data.h>
 
@@ -23,6 +24,9 @@ void CHorror::OnInit()
 	m_aScreamSample[0] = Sound()->LoadOpus("audio/horror_scream1.opus");
 	m_aScreamSample[1] = Sound()->LoadOpus("audio/horror_scream2.opus");
 	m_ScareSample = Sound()->LoadOpus("audio/horror_scare.opus");
+	m_AmbientSample = Sound()->LoadOpus("audio/horror_ambient.opus");
+	m_CrackSample = Sound()->LoadOpus("audio/horror_crack.opus");
+	m_Logo = Graphics()->LoadTexture("gui_logo_horror.png", IStorage::TYPE_ALL);
 }
 
 void CHorror::Silence()
@@ -41,6 +45,83 @@ void CHorror::OnReset()
 	Silence();
 	for(float &Walked : m_aWalked)
 		Walked = 0.0f;
+}
+
+void CHorror::PlayUi(int Sample, float Volume)
+{
+	if(g_Config.m_SndEnable && Sample >= 0)
+		Sound()->Play(CSounds::CHN_GLOBAL, Sample, 0, Volume);
+}
+
+void CHorror::PlayScare()
+{
+	PlayUi(m_ScareSample, 0.8f);
+}
+
+bool CHorror::Blackout() const
+{
+	return Client()->GlobalTime() < m_BlackoutEnd;
+}
+
+void CHorror::RenderBlackout()
+{
+	if(!Blackout())
+		return;
+	const float Width = 300.0f * Graphics()->ScreenAspect();
+	Graphics()->MapScreenToSize(Width, 300.0f);
+	Graphics()->DrawRect(0.0f, 0.0f, Width, 300.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f), IGraphics::CORNER_NONE, 0.0f);
+}
+
+void CHorror::Enable()
+{
+	g_Config.m_ClHorror = 1;
+	g_Config.m_ClHorrorBroken = 0;
+	g_Config.m_ClHorrorShards = 0;
+	g_Config.m_ClHorrorSeed = 1 + (int)(random_float() * 999998.0f);
+	for(float &Since : m_aCursedSince)
+		Since = 0.0f;
+	m_CrackAt = 0.0f;
+	m_BlackoutEnd = Client()->GlobalTime() + 3.0f;
+	GameClient()->m_MusicPlayer.Stop();
+}
+
+void CHorror::PressAgain()
+{
+	// nothing happens for 3 seconds, then it cracks
+	if(!g_Config.m_ClHorrorBroken && m_CrackAt <= 0.0f)
+		m_CrackAt = Client()->GlobalTime() + 3.0f;
+}
+
+void CHorror::Disable()
+{
+	g_Config.m_ClHorror = 0;
+	g_Config.m_ClHorrorBroken = 0;
+	g_Config.m_ClHorrorShards = 0;
+	m_CrackAt = 0.0f;
+	m_BlackoutEnd = Client()->GlobalTime() + 3.0f;
+}
+
+void CHorror::CollectShard(int Index)
+{
+	g_Config.m_ClHorrorShards |= 1 << Index;
+	PlayUi(m_CrackSample, 0.7f);
+}
+
+// scary ambient while a menu is open
+void CHorror::Ambient()
+{
+	const bool Wanted = g_Config.m_ClHorror && !Blackout() && g_Config.m_SndEnable && m_AmbientSample >= 0 &&
+			    (Client()->State() == IClient::STATE_OFFLINE || GameClient()->m_Menus.IsActive());
+	if(Wanted && (!m_AmbientPlaying || !Sound()->IsPlaying(m_AmbientSample)))
+	{
+		m_AmbientVoice = Sound()->Play(CSounds::CHN_GLOBAL, m_AmbientSample, ISound::FLAG_LOOP, 0.9f);
+		m_AmbientPlaying = true;
+	}
+	else if(!Wanted && m_AmbientPlaying)
+	{
+		Sound()->StopVoice(m_AmbientVoice);
+		m_AmbientPlaying = false;
+	}
 }
 
 // steps of walking tees, with the feet sounds of the game
@@ -111,7 +192,18 @@ void CHorror::Ghost(float Now, float Delta)
 
 void CHorror::OnRender()
 {
-	if(!g_Config.m_ClHorror || Client()->State() != IClient::STATE_ONLINE)
+	if(m_CrackAt > 0.0f && Client()->GlobalTime() >= m_CrackAt)
+	{
+		m_CrackAt = 0.0f;
+		if(g_Config.m_ClHorror)
+		{
+			g_Config.m_ClHorrorBroken = 1;
+			PlayUi(m_CrackSample, 1.0f);
+		}
+	}
+	Ambient();
+
+	if(!g_Config.m_ClHorror || Blackout() || Client()->State() != IClient::STATE_ONLINE)
 	{
 		Silence();
 		return;

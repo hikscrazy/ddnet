@@ -174,7 +174,7 @@ void CMusicPlayer::OnUpdate()
 
 bool CMusicPlayer::Visible() const
 {
-	return g_Config.m_ClMusicPlayer && !m_vTracks.empty() &&
+	return g_Config.m_ClMusicPlayer && !g_Config.m_ClHorror && !m_vTracks.empty() &&
 	       (Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK) &&
 	       !GameClient()->m_Menus.IsActive();
 }

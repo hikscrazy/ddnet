@@ -3,6 +3,7 @@
 
 #include <base/vmath.h>
 
+#include <engine/graphics.h>
 #include <engine/shared/protocol.h>
 #include <engine/sound.h>
 
@@ -32,6 +33,17 @@ class CHorror : public CComponent
 	vec2 m_aLastPos[MAX_CLIENTS];
 	float m_aWalked[MAX_CLIENTS] = {0.0f};
 
+	int m_AmbientSample = -1;
+	int m_CrackSample = -1;
+	ISound::CVoiceHandle m_AmbientVoice;
+	bool m_AmbientPlaying = false;
+	IGraphics::CTextureHandle m_Logo;
+
+	float m_BlackoutEnd = 0.0f; // the screen is black until this time
+	float m_CrackAt = 0.0f; // the button breaks at this time, 0 = not pressed
+
+	void Ambient();
+	void PlayUi(int Sample, float Volume);
 	void Silence();
 	void Steps();
 	void Ghost(float Now, float Delta);
@@ -41,6 +53,22 @@ public:
 	void OnInit() override;
 	void OnReset() override;
 	void OnRender() override;
+
+	bool Blackout() const;
+	// drawn above everything, also above the menus
+	void RenderBlackout();
+	IGraphics::CTextureHandle Logo() const { return m_Logo; }
+
+	// the story of the mode: enable, press the button again, it breaks, find 4 pieces, disable
+	void Enable();
+	void PressAgain();
+	void Disable();
+	void CollectShard(int Index);
+	void PlayScare();
+
+	// buttons of settings which do not work in this mode, time of the first press
+	static constexpr int NUM_CURSED = 10;
+	float m_aCursedSince[NUM_CURSED] = {0.0f};
 };
 
 #endif

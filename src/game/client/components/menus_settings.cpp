@@ -43,11 +43,32 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
 	const float Width = Bar.w / 7.0f;
+	// a setting which does not work in the scary mode: screams, turns red and is gone
+	CHorror &Horror = GameClient()->m_Horror;
+	const auto &&Cursed = [&](CButtonContainer *pButton, int Index, const char *pName, const CUIRect &Rect) {
+		const float Now = Client()->GlobalTime();
+		float &Since = Horror.m_aCursedSince[Index];
+		if(Since > 0.0f && Now - Since > 0.9f)
+			return;
+		const bool Pressed = DoButton_Menu(pButton, pName, 0, &Rect);
+		if(Pressed && Since <= 0.0f && !Horror.Blackout())
+		{
+			Since = Now;
+			Horror.PlayScare();
+		}
+		if(Since > 0.0f)
+			Rect.Draw(ColorRGBA(0.9f, 0.0f, 0.0f, 0.75f), IGraphics::CORNER_ALL, 5.0f);
+	};
+
+	if(g_Config.m_ClHorror)
+		s_Page = 4;
 	for(int i = 0; i < 7; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
-		if(DoButton_Menu(&s_aPageButtons[i], apPages[i], s_Page == i, &Button))
+		if(g_Config.m_ClHorror && i != 4)
+			Cursed(&s_aPageButtons[i], i, apPages[i], Button);
+		else if(DoButton_Menu(&s_aPageButtons[i], apPages[i], s_Page == i, &Button))
 			s_Page = i;
 	}
 	MainView.HSplitTop(20.0f, nullptr, &MainView);
@@ -317,6 +338,56 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(Move >= 0)
 			Music.Move(Move, Direction);
 	}
+	else if(s_Page == 4 && g_Config.m_ClHorror)
+	{
+		static CButtonContainer s_aCursedButtons[3], s_HorrorButton, s_BrokenButton;
+		const char *apCursed[3] = {"Погода", "Молния", "Чат над игроком"};
+		for(int i = 0; i < 3; i++)
+		{
+			NextRow();
+			Cursed(&s_aCursedButtons[i], 7 + i, apCursed[i], Option);
+		}
+		MainView.HSplitTop(16.0f, nullptr, &MainView);
+		MainView.HSplitTop(34.0f, &Option, &MainView);
+		if(!g_Config.m_ClHorrorBroken)
+		{
+			if(DoButton_Menu(&s_HorrorButton, "Страшная атмосфера", 0, &Option) && !Horror.Blackout())
+				Horror.PressAgain();
+		}
+		else if(g_Config.m_ClHorrorShards != 15)
+		{
+			// two halves with a jagged crack between them
+			CUIRect Left, Right;
+			Option.VSplitMid(&Left, &Right, 8.0f);
+			Left.Draw(ColorRGBA(0.2f, 0.2f, 0.2f, 0.9f), IGraphics::CORNER_L, 8.0f);
+			Right.y += 5.0f;
+			Right.Draw(ColorRGBA(0.2f, 0.2f, 0.2f, 0.9f), IGraphics::CORNER_R, 8.0f);
+			const float x = Left.x + Left.w;
+			Graphics()->TextureClear();
+			Graphics()->QuadsBegin();
+			Graphics()->SetColor(0.5f, 0.0f, 0.0f, 1.0f);
+			for(int i = 0; i < 4; i++)
+			{
+				const float y = Option.y + i * Option.h / 4.0f;
+				const float Out = i % 2 ? -5.0f : 7.0f;
+				const IGraphics::CFreeformItem Tooth(x, y, x + Out, y + Option.h / 8.0f, x - 1.5f, y + Option.h / 4.0f, x + 1.5f, y + Option.h / 4.0f);
+				Graphics()->QuadsDrawFreeform(&Tooth, 1);
+			}
+			Graphics()->QuadsEnd();
+			int Found = 0;
+			for(int i = 0; i < 4; i++)
+				Found += (g_Config.m_ClHorrorShards >> i) & 1;
+			char aBuf[128];
+			str_format(aBuf, sizeof(aBuf), "Кнопка треснула. Найди куски в настройках игры: %d из 4", Found);
+			MainView.HSplitTop(10.0f, nullptr, &MainView);
+			NextRow();
+			Ui()->DoLabel(&Option, aBuf, 14.0f, TEXTALIGN_MC);
+		}
+		else if(DoButton_Menu(&s_BrokenButton, "Выключить страшную атмосферу", 0, &Option) && !Horror.Blackout())
+		{
+			Horror.Disable();
+		}
+	}
 	else if(s_Page == 4)
 	{
 		NextRow();
@@ -340,11 +411,49 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClBubbleBackground, &g_Config.m_ClBubbleBackground, &Option, "Чат: темнота фона", 0, 100);
 		NextRow();
-		if(DoButton_CheckBox(&g_Config.m_ClHorror, "Страшная атмосфера", g_Config.m_ClHorror, &Option))
-			g_Config.m_ClHorror ^= 1;
-		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClBubbleOwn, "Чат: показывать мои сообщения", g_Config.m_ClBubbleOwn, &Option))
 			g_Config.m_ClBubbleOwn ^= 1;
+		NextRow();
+		static CButtonContainer s_HorrorButton;
+		if(DoButton_Menu(&s_HorrorButton, "Страшная атмосфера", 0, &Option) && !Horror.Blackout())
+			Horror.Enable();
+	}
+}
+
+// the 4 pieces of the broken button, each one on another page of the settings
+void CMenus::RenderHorrorShards(CUIRect MainView)
+{
+	if(!g_Config.m_ClHorror || !g_Config.m_ClHorrorBroken)
+		return;
+	int aPages[8] = {SETTINGS_GENERAL, SETTINGS_PLAYER, SETTINGS_TEE, SETTINGS_APPEARANCE, SETTINGS_CONTROLS, SETTINGS_GRAPHICS, SETTINGS_SOUND, SETTINGS_DDNET};
+	unsigned Random = g_Config.m_ClHorrorSeed;
+	const auto &&Next = [&]() {
+		Random = Random * 1103515245u + 12345u;
+		return (Random >> 16) & 32767;
+	};
+	for(int i = 7; i > 0; i--)
+		std::swap(aPages[i], aPages[Next() % (i + 1)]);
+
+	static char s_aShardIds[4];
+	for(int i = 0; i < 4; i++)
+	{
+		const float x = MainView.x + (0.1f + 0.75f * Next() / 32767.0f) * MainView.w;
+		const float y = MainView.y + (0.15f + 0.7f * Next() / 32767.0f) * MainView.h;
+		if(aPages[i] != g_Config.m_UiSettingsPage || (g_Config.m_ClHorrorShards >> i) & 1)
+			continue;
+		const CUIRect Shard = {x, y, 34.0f, 30.0f};
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(0.55f, 0.0f, 0.0f, 1.0f);
+		const IGraphics::CFreeformItem Edge(x - 3.0f, y + 4.0f, x + 24.0f, y - 4.0f, x + 6.0f, y + 35.0f, x + 38.0f, y + 23.0f);
+		Graphics()->QuadsDrawFreeform(&Edge, 1);
+		Graphics()->SetColor(0.45f, 0.45f, 0.45f, 1.0f);
+		const IGraphics::CFreeformItem Piece(x + 1.0f, y + 6.0f, x + 23.0f, y, x + 8.0f, y + 30.0f, x + 33.0f, y + 22.0f);
+		Graphics()->QuadsDrawFreeform(&Piece, 1);
+		Graphics()->QuadsEnd();
+		// drawn last, so it gets the press before the settings below it
+		if(Ui()->DoButtonLogic(&s_aShardIds[i], 0, &Shard, BUTTONFLAG_LEFT))
+			GameClient()->m_Horror.CollectShard(i);
 	}
 }
 
@@ -462,6 +571,8 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		dbg_assert_failed("ui_settings_page invalid");
 	}
+
+	RenderHorrorShards(MainView);
 
 	if(NeedRestart)
 	{

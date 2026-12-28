@@ -1251,7 +1251,9 @@ set(EXPECTED_DATA
   audio/hook_noattach-01.wv
   audio/hook_noattach-02.wv
   audio/hook_noattach-03.wv
+  audio/horror_ambient.opus
   audio/horror_breath.opus
+  audio/horror_crack.opus
   audio/horror_scare.opus
   audio/horror_scream1.opus
   audio/horror_scream2.opus
@@ -1675,6 +1677,7 @@ set(EXPECTED_DATA
   gui_cursor.png
   gui_icons.png
   gui_logo.png
+  gui_logo_horror.png
   hud.png
   languages/README.txt
   languages/arabic.txt

@@ -124,15 +124,40 @@ int CMenus::DoButton_Toggle(const void *pId, int Checked, const CUIRect *pRect, 
 	return Active ? Ui()->DoButtonLogic(pId, Checked, pRect, Flags) : 0;
 }
 
+// drops of blood running down from the top of a button, different for every button
+static void DrawBlood(const CUIRect &Rect, const void *pId)
+{
+	const ColorRGBA Blood(0.5f, 0.0f, 0.0f, 0.95f);
+	unsigned Random = (unsigned)(reinterpret_cast<uintptr_t>(pId) >> 3) * 2654435761u + 12345u;
+	const auto &&Next = [&]() {
+		Random = Random * 1103515245u + 12345u;
+		return ((Random >> 16) & 1023) / 1023.0f;
+	};
+	CUIRect Top = {Rect.x + 3.0f, Rect.y, std::max(Rect.w - 6.0f, 1.0f), 2.5f};
+	Top.Draw(Blood, IGraphics::CORNER_ALL, 1.0f);
+	const int Drops = std::min(2 + (int)(Rect.w / 45.0f), 7);
+	for(int i = 0; i < Drops; i++)
+	{
+		CUIRect Drop = {Rect.x + 3.0f + Next() * std::max(Rect.w - 9.0f, 1.0f), Rect.y + 1.0f, 2.5f, 2.0f + Next() * Rect.h * 0.6f};
+		Drop.Draw(Blood, IGraphics::CORNER_B, 1.2f);
+		CUIRect Bulb = {Drop.x - 0.75f, Drop.y + Drop.h - 2.0f, 4.0f, 4.0f};
+		Bulb.Draw(Blood, IGraphics::CORNER_ALL, 2.0f);
+	}
+}
+
 int CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText, int Checked, const CUIRect *pRect, const unsigned Flags, const char *pImageName, int Corners, float Rounding, float FontFactor, ColorRGBA Color, const void *pImageHotId)
 {
 	CUIRect Text = *pRect;
 
 	if(Checked)
 		Color = ColorRGBA(0.6f, 0.6f, 0.6f, 0.5f);
+	if(g_Config.m_ClHorror)
+		Color = Checked ? ColorRGBA(0.45f, 0.45f, 0.45f, 0.9f) : ColorRGBA(0.22f, 0.22f, 0.22f, 0.9f);
 	Color.a *= Ui()->ButtonColorMul(pButtonContainer);
 
 	pRect->Draw(Color, Corners, Rounding);
+	if(g_Config.m_ClHorror)
+		DrawBlood(*pRect, pButtonContainer);
 
 	if(pImageName)
 	{
@@ -220,6 +245,12 @@ int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pTe
 		}
 	}
 
+	if(g_Config.m_ClHorror)
+	{
+		Rect.Draw(Checked ? ColorRGBA(0.4f, 0.4f, 0.4f, 1.0f) : ColorRGBA(0.2f, 0.2f, 0.2f, 1.0f), Corners, EdgeRounding);
+		DrawBlood(Rect, pButtonContainer);
+	}
+
 	if(pAnimator != nullptr)
 	{
 		if(pAnimator->m_RepositionLabel)
@@ -290,6 +321,8 @@ int CMenus::DoButton_CheckBox_Common(const void *pId, const char *pText, const c
 
 	Box.Margin(2.0f, &Box);
 	Box.Draw(ColorRGBA(1, 1, 1, 0.25f * Ui()->ButtonColorMul(pId)), IGraphics::CORNER_ALL, 3.0f);
+	if(g_Config.m_ClHorror)
+		DrawBlood(Box, pId);
 
 	const bool Checkable = *pBoxText == 'X';
 	if(Checkable)

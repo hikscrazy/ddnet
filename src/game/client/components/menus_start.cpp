@@ -31,7 +31,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 
 	// render logo
-	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_BANNER].m_Id);
+	Graphics()->TextureSet(g_Config.m_ClHorror ? GameClient()->m_Horror.Logo() : g_pData->m_aImages[IMAGE_BANNER].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1, 1, 1, 1);
 	IGraphics::CQuadItem QuadItem(MainView.w / 2 - 100, 40, 360, 103); // a bit right of the middle
@@ -43,6 +43,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	// shimmering pill behind a button, the button itself is transparent
 	const auto &&Shimmer = [&](CUIRect Rect, int Index) {
+		if(g_Config.m_ClHorror)
+			return;
 		const float Time = Client()->GlobalTime() * 0.12f + Index * 0.09f;
 		const float Light = Ui()->MouseInside(&Rect) ? 0.65f : 0.5f;
 		const auto &&Color = [&](float Offset) {
@@ -185,14 +187,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
 
-	// authors, always at the bottom
+	// authors, always at the bottom, nobody is there in the scary mode
+	if(!g_Config.m_ClHorror)
 	{
-		CUIRect Authors, First;
-		MainView.HSplitBottom(46.0f, nullptr, &Authors);
-		Authors.VSplitLeft(345.0f, nullptr, &Authors);
-		Authors.VSplitRight(145.0f, &Authors, nullptr);
-		Authors.HSplitTop(22.0f, &First, &Authors);
-		Authors.HSplitTop(20.0f, &Authors, nullptr);
+		CUIRect First;
+		MainView.HSplitBottom(40.0f, nullptr, &First);
+		First.VSplitLeft(345.0f, nullptr, &First);
+		First.VSplitRight(145.0f, &First, nullptr);
+		First.HSplitTop(26.0f, &First, nullptr);
 
 		const char *pAuthor = "клиент от: enterly1209-tg (enterSON1209-ddnet)";
 		const float TeeSize = 36.0f;
@@ -209,7 +211,6 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		GameClient()->RenderTools()->RenderTee(CAnimState::GetIdle(), &Skin, EMOTE_NORMAL, vec2(1.0f, 0.0f), Tee.Center() + vec2(0.0f, 2.0f));
 
 		Ui()->DoLabel(&First, pAuthor, 14.0f, TEXTALIGN_ML);
-		Ui()->DoLabel(&Authors, "FAT: добавил колонизацию.", 14.0f, TEXTALIGN_MC);
 	}
 
 	// render version
