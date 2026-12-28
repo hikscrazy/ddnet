@@ -254,6 +254,8 @@ MACRO_CONFIG_INT(ClBubbleHeight, cl_bubble_height, 90, 40, 200, CFGFLAG_CLIENT |
 MACRO_CONFIG_INT(ClBubbleOpacity, cl_bubble_opacity, 100, 10, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Opacity of the messages above the players")
 MACRO_CONFIG_INT(ClBubbleBackground, cl_bubble_background, 60, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Darkness of the background of the messages above the players")
 MACRO_CONFIG_INT(ClBubbleOwn, cl_bubble_own, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the own messages above the tee")
+MACRO_CONFIG_INT(ClCoins, cl_coins, 0, 0, 1000000000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Coins for the texture shop")
+MACRO_CONFIG_INT(ClShopOwned, cl_shop_owned, 0, 0, 2147483647, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Bought texture packs, one bit each")
 MACRO_CONFIG_INT(ClFogOpacity, cl_fog_opacity, 0, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Opacity of the white fog (0 = off)")
 MACRO_CONFIG_INT(ClFogDistance, cl_fog_distance, 8, 0, 30, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Clear view around the camera in tiles")
 MACRO_CONFIG_INT(ClFogSoftness, cl_fog_softness, 8, 1, 30, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Width of the fade into the fog in tiles")

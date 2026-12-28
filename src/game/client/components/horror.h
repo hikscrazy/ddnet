@@ -39,8 +39,6 @@ class CHorror : public CComponent
 	vec2 m_aShardPos[4];
 	bool m_aShardPlaced[4] = {false};
 	float m_NextPlace = 0.0f;
-	// reachable places where a tee can stand, by the way to them from the own tee
-	void FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const;
 	void Shards(float Now);
 
 	vec2 m_aLastPos[MAX_CLIENTS];
@@ -62,6 +60,8 @@ class CHorror : public CComponent
 	void Ghost(float Now, float Delta);
 
 public:
+	// reachable places where a tee can stand, by the way to them from the own tee
+	void FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const;
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnReset() override;

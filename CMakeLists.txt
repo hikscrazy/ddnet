@@ -2769,6 +2769,8 @@ if(CLIENT)
     components/race_demo.h
     components/scoreboard.cpp
     components/scoreboard.h
+    components/shop.cpp
+    components/shop.h
     components/sight_shadow.cpp
     components/sight_shadow.h
     components/skins.cpp

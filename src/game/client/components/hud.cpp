@@ -1678,6 +1678,7 @@ void CHud::OnRender()
 
 	GameClient()->m_Weather.RenderFlash(m_Width, m_Height);
 	GameClient()->m_Horror.RenderTint(m_Width, m_Height);
+	GameClient()->m_Shop.RenderHud(m_Width, m_Height);
 
 	if(g_Config.m_ClColonization)
 	{

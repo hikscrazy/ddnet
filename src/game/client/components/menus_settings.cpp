@@ -37,12 +37,12 @@ static int s_ClientWeatherPage = 0;
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	int &s_Page = s_ClientPage;
-	static CButtonContainer s_aPageButtons[7];
-	const char *apPages[7] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Прочее", "Автоответы", "Музыка"};
+	static CButtonContainer s_aPageButtons[8];
+	const char *apPages[8] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Прочее", "Автоответы", "Музыка", "Магазин"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 7.0f;
+	const float Width = Bar.w / 8.0f;
 	// weather and music do not work in this mode: they scream, turn red and fall down
 	CHorror &Horror = GameClient()->m_Horror;
 	struct SFalling
@@ -66,7 +66,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 
 	if(g_Config.m_ClHorror && s_Page == 6)
 		s_Page = 4;
-	for(int i = 0; i < 7; i++)
+	for(int i = 0; i < 8; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -456,6 +456,9 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		}
 	}
 
+	if(s_Page == 7)
+		RenderShop(MainView);
+
 	// over everything else
 	for(const SFalling &Falling : vFalling)
 	{
@@ -467,6 +470,96 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			continue;
 		DoButton_Menu(Falling.m_pButton, Falling.m_pName, 0, &Rect);
 		Rect.Draw(ColorRGBA(0.9f, 0.0f, 0.0f, 0.6f), IGraphics::CORNER_ALL, 5.0f);
+	}
+}
+
+// texture packs for coins
+void CMenus::RenderShop(CUIRect MainView)
+{
+	CShop &Shop = GameClient()->m_Shop;
+	static int s_Category = CShop::CATEGORY_GAME;
+	static CButtonContainer s_aCategoryButtons[CShop::NUM_CATEGORIES];
+	static CButtonContainer s_aPackButtons[CShop::NUM_PACKS];
+	static CButtonContainer s_DefaultButton;
+	const char *apCategories[CShop::NUM_CATEGORIES] = {"Оружие", "Эмоции", "Частицы", "Интерфейс"};
+
+	CUIRect Row, Button, Label;
+	MainView.HSplitTop(24.0f, &Row, &MainView);
+	Row.VSplitRight(170.0f, &Row, &Label);
+	char aBuf[128];
+	str_format(aBuf, sizeof(aBuf), "Монеты: %d", g_Config.m_ClCoins);
+	TextRender()->TextColor(1.0f, 0.85f, 0.3f, 1.0f);
+	Ui()->DoLabel(&Label, aBuf, 16.0f, TEXTALIGN_MR);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	const float CategoryWidth = Row.w / CShop::NUM_CATEGORIES;
+	for(int i = 0; i < CShop::NUM_CATEGORIES; i++)
+	{
+		Row.VSplitLeft(CategoryWidth, &Button, &Row);
+		Button.VMargin(3.0f, &Button);
+		if(DoButton_Menu(&s_aCategoryButtons[i], apCategories[i], s_Category == i, &Button))
+			s_Category = i;
+	}
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitBottom(24.0f, &MainView, &Row);
+	Row.VSplitLeft(220.0f, &Button, &Label);
+	if(DoButton_Menu(&s_DefaultButton, "Вернуть стандартные", 0, &Button))
+		Shop.ApplyDefault(s_Category);
+	str_format(aBuf, sizeof(aBuf), "  Убийство: +%d, череп (ударь молотком): +%d", CShop::KILL_REWARD, CShop::SKULL_REWARD);
+	Ui()->DoLabel(&Label, aBuf, 12.0f, TEXTALIGN_ML);
+
+	const int Columns = 3;
+	const float CellWidth = MainView.w / Columns;
+	const float CellHeight = std::min(MainView.h / 4.0f, 130.0f);
+	int Number = 0;
+	for(int i = 0; i < CShop::NUM_PACKS; i++)
+	{
+		const CShop::CPack &Pack = CShop::ms_aPacks[i];
+		if(Pack.m_Category != s_Category)
+			continue;
+		CUIRect Cell = {MainView.x + (Number % Columns) * CellWidth, MainView.y + (Number / Columns) * CellHeight, CellWidth, CellHeight};
+		Number++;
+		Cell.Margin(4.0f, &Cell);
+		Cell.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.1f), IGraphics::CORNER_ALL, 5.0f);
+		CUIRect Picture;
+		Cell.HSplitBottom(22.0f, &Picture, &Button);
+		Picture.Margin(3.0f, &Picture);
+
+		const CShop::EPreview Preview = Shop.Preview(i);
+		if(Preview == CShop::EPreview::READY)
+		{
+			const float Aspect = Pack.m_Category == CShop::CATEGORY_GAME ? 2.0f : 1.0f;
+			const float Height = std::min(Picture.h, Picture.w / Aspect);
+			Graphics()->TextureSet(Shop.Texture(i));
+			Graphics()->WrapClamp();
+			Graphics()->QuadsBegin();
+			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+			const IGraphics::CQuadItem Quad(Picture.x + (Picture.w - Height * Aspect) / 2.0f, Picture.y + (Picture.h - Height) / 2.0f, Height * Aspect, Height);
+			Graphics()->QuadsDrawTL(&Quad, 1);
+			Graphics()->QuadsEnd();
+			Graphics()->WrapNormal();
+			Graphics()->TextureClear();
+		}
+		else
+		{
+			Ui()->DoLabel(&Picture, Preview == CShop::EPreview::LOADING ? "Загрузка..." : "Нет сети", 12.0f, TEXTALIGN_MC);
+		}
+
+		if(Preview == CShop::EPreview::FAILED)
+			str_copy(aBuf, "Повторить");
+		else if(Shop.Applied(i))
+			str_format(aBuf, sizeof(aBuf), "%s: стоит", Pack.m_pName);
+		else if(Shop.Owned(i))
+			str_format(aBuf, sizeof(aBuf), "%s: поставить", Pack.m_pName);
+		else
+			str_format(aBuf, sizeof(aBuf), "%s: %d монет", Pack.m_pName, Pack.m_Price);
+		if(DoButton_Menu(&s_aPackButtons[i], aBuf, Shop.Applied(i), &Button))
+		{
+			// nothing is bought before the picture has arrived
+			if(Preview == CShop::EPreview::FAILED)
+				Shop.Retry(i);
+			else if(Preview == CShop::EPreview::READY && (Shop.Owned(i) || Shop.Buy(i)))
+				Shop.Apply(i);
+		}
 	}
 }
 

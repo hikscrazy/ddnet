@@ -145,6 +145,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Ghost,
 					      &m_Players,
 					      &m_Horror,
+					      &m_Shop,
 					      &m_MapLayersForeground,
 					      &m_Colonization,
 					      &m_Particles.m_RenderExplosions,
@@ -1203,6 +1204,7 @@ void CGameClient::OnMessage(int MsgId, CUnpacker *pUnpacker, int Conn, bool Dumm
 	else if(MsgId == NETMSGTYPE_SV_KILLMSG)
 	{
 		CNetMsg_Sv_KillMsg *pMsg = (CNetMsg_Sv_KillMsg *)pRawMsg;
+		m_Shop.OnKill(pMsg->m_Killer, pMsg->m_Victim, pMsg->m_Weapon);
 		// reset character prediction
 		if(!(m_GameWorld.m_WorldConfig.m_IsFNG && pMsg->m_Weapon == WEAPON_LASER))
 		{

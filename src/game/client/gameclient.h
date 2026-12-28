@@ -63,6 +63,7 @@
 #include "components/nameplates.h"
 #include "components/particles.h"
 #include "components/players.h"
+#include "components/shop.h"
 #include "components/sight_shadow.h"
 #include "components/race_demo.h"
 #include "components/scoreboard.h"
@@ -204,6 +205,7 @@ public:
 	CMapLayers m_MapLayersBackground = CMapLayers{ERenderType::RENDERTYPE_BACKGROUND};
 	CMapLayers m_MapLayersForeground = CMapLayers{ERenderType::RENDERTYPE_FOREGROUND};
 	CSightShadow m_SightShadow;
+	CShop m_Shop;
 	CColonization m_Colonization;
 	CWeather m_Weather;
 	CFogLayer m_FogLayer;
