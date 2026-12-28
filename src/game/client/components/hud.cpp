@@ -1677,6 +1677,7 @@ void CHud::OnRender()
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 
 	GameClient()->m_Weather.RenderFlash(m_Width, m_Height);
+	GameClient()->m_Horror.RenderTint(m_Width, m_Height);
 
 	if(g_Config.m_ClColonization)
 	{

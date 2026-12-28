@@ -19,6 +19,9 @@ class CMusicPlayer : public CComponent
 	std::vector<IInput::CTouchFinger> m_vHeldFingers; // started on the player
 	std::vector<IInput::CTouchFinger> m_vSeenFingers; // down in the last frame
 
+	float m_JoinTime = -1.0f; // for the breaking player of the scary mode
+	bool m_Cracked = false;
+	void RenderBreaking();
 	void LoadOrder(std::vector<std::string> &vOrder);
 	void SaveOrder();
 	bool Visible() const;

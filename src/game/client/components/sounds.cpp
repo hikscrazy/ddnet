@@ -172,7 +172,7 @@ void CSounds::ClearQueue()
 	m_QueueWaitTime = time();
 }
 
-// the sounds which stay in the scary atmosphere: steps and weapons
+// the sounds which stay in the scary atmosphere: steps and hammer
 static bool Muted(int SetId)
 {
 	if(!g_Config.m_ClHorror)
@@ -183,12 +183,6 @@ static bool Muted(int SetId)
 	case SOUND_PLAYER_AIRJUMP:
 	case SOUND_BODY_LAND:
 	case SOUND_PLAYER_SKID:
-	case SOUND_GUN_FIRE:
-	case SOUND_SHOTGUN_FIRE:
-	case SOUND_GRENADE_FIRE:
-	case SOUND_GRENADE_EXPLODE:
-	case SOUND_LASER_FIRE:
-	case SOUND_LASER_BOUNCE:
 	case SOUND_NINJA_FIRE:
 	case SOUND_HAMMER_FIRE:
 	case SOUND_HAMMER_HIT:
@@ -236,6 +230,12 @@ void CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
 {
 	if(Muted(SetId))
 		return;
+	// jumps echo like the steps
+	if(g_Config.m_ClHorror && SetId == SOUND_PLAYER_JUMP && !GameClient()->m_SuppressEvents)
+	{
+		GameClient()->m_Horror.PlayStep(Position, Volume);
+		return;
+	}
 	PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);
 }
 

@@ -21,6 +21,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 
 static constexpr const char *ORDER_FILE = "hikclient_playlist.txt";
 static constexpr float BAR_TOP = 22.0f;
@@ -237,8 +238,83 @@ bool CMusicPlayer::OnTouchState(std::vector<IInput::CTouchFingerState> &vTouchFi
 	return !vHeld.empty();
 }
 
+// in the scary mode the player shows up on a server, cracks into two halves after 2 seconds and falls apart
+void CMusicPlayer::RenderBreaking()
+{
+	if(Client()->State() != IClient::STATE_ONLINE || !g_Config.m_ClHorror)
+	{
+		m_JoinTime = -1.0f;
+		return;
+	}
+	if(GameClient()->m_Menus.IsActive() || GameClient()->m_Horror.Blackout())
+		return;
+	const float Now = Client()->GlobalTime();
+	if(m_JoinTime < 0.0f)
+	{
+		m_JoinTime = Now;
+		m_Cracked = false;
+	}
+	const float Age = Now - m_JoinTime;
+	if(Age > 3.8f)
+		return;
+	const float Fall = std::max(Age - 2.0f, 0.0f);
+	if(Fall > 0.0f && !m_Cracked)
+	{
+		m_Cracked = true;
+		GameClient()->m_Horror.PlayCrack(1.0f);
+	}
+
+	float Left, Width;
+	Layout(Left, Width);
+	Graphics()->MapScreenToSize(300.0f * Graphics()->ScreenAspect(), 300.0f);
+	const float Alpha = std::clamp(1.0f - (Fall - 0.9f) / 0.9f, 0.0f, 1.0f);
+	const float Middle = Width / 2.0f;
+	// a point of a half which is falling and turning around its middle
+	const auto &&Moved = [&](int Side, float x, float y) {
+		const vec2 Center(Side * Width / 4.0f, 0.0f);
+		const vec2 Point = vec2(x - Middle, y - BAR_HEIGHT / 2.0f) - Center;
+		const float Angle = Side * Fall * Fall * 0.9f;
+		const vec2 Turned(Point.x * std::cos(Angle) - Point.y * std::sin(Angle), Point.x * std::sin(Angle) + Point.y * std::cos(Angle));
+		return vec2(Left + Middle, BAR_TOP + BAR_HEIGHT / 2.0f) + Center + Turned + vec2(Side * Fall * 25.0f, Fall * Fall * 90.0f);
+	};
+
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	for(int Side = -1; Side <= 1; Side += 2)
+	{
+		const float Outer = Side < 0 ? 0.0f : Width;
+		const vec2 A = Moved(Side, Outer, 0.0f), B = Moved(Side, Middle + 6.0f, 0.0f);
+		const vec2 D = Moved(Side, Outer, BAR_HEIGHT), E = Moved(Side, Middle - 6.0f, BAR_HEIGHT);
+		Graphics()->SetColor(0.12f, 0.12f, 0.12f, 0.85f * Alpha);
+		const IGraphics::CFreeformItem Half(A.x, A.y, B.x, B.y, D.x, D.y, E.x, E.y);
+		Graphics()->QuadsDrawFreeform(&Half, 1);
+		// the crack appears shortly before it breaks
+		if(Age > 1.5f)
+		{
+			const vec2 F = Moved(Side, Middle + 6.0f + Side * 1.2f, 0.0f), H = Moved(Side, Middle - 6.0f + Side * 1.2f, BAR_HEIGHT);
+			Graphics()->SetColor(0.6f, 0.0f, 0.0f, Alpha);
+			const IGraphics::CFreeformItem Crack(B.x, B.y, F.x, F.y, E.x, E.y, H.x, H.y);
+			Graphics()->QuadsDrawFreeform(&Crack, 1);
+		}
+	}
+	Graphics()->QuadsEnd();
+
+	const char *apIcons[4] = {FontIcon::BACKWARD_STEP, FontIcon::PLAY, FontIcon::FORWARD_STEP, FontIcon::XMARK};
+	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, Alpha);
+	for(int i = 0; i < 4; i++)
+	{
+		const float x = i < 3 ? i * BUTTON_WIDTH + BUTTON_WIDTH / 2.0f : Width - BUTTON_WIDTH / 2.0f;
+		const vec2 Pos = Moved(i < 3 ? -1 : 1, x, BAR_HEIGHT / 2.0f);
+		TextRender()->Text(Pos.x - 4.0f, Pos.y - 5.5f, 9.0f, apIcons[i]);
+	}
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+}
+
 void CMusicPlayer::OnRender()
 {
+	RenderBreaking();
 	if(!Visible())
 		return;
 	float Left, Width;

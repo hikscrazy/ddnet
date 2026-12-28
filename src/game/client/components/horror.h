@@ -17,6 +17,7 @@ class CHorror : public CComponent
 	int m_BreathSample = -1;
 	int m_aScreamSample[2] = {-1, -1};
 	int m_ScareSample = -1;
+	int m_aStepSample[4] = {-1, -1, -1, -1};
 
 	ISound::CVoiceHandle m_WindVoice;
 	ISound::CVoiceHandle m_BreathVoice;
@@ -65,6 +66,11 @@ public:
 	void Disable();
 	void CollectShard(int Index);
 	void PlayScare();
+	void PlayCrack(float Volume) { PlayUi(m_CrackSample, Volume); }
+	// a step with a strong echo
+	void PlayStep(vec2 Position, float Volume);
+	// slightly red screen, like blood
+	void RenderTint(float Width, float Height);
 
 	// buttons of settings which do not work in this mode, time of the first press
 	static constexpr int NUM_CURSED = 10;

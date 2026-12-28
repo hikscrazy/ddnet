@@ -863,6 +863,17 @@ void CPlayers::RenderPlayer(
 		RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, ShadowPosition, g_Config.m_ClUnpredictedShadowAlpha / 100.f); // render ghost
 	}
 
+	// reddish, as if covered with blood
+	if(g_Config.m_ClHorror)
+	{
+		for(ColorRGBA *pColor : {&RenderInfo.m_ColorBody, &RenderInfo.m_ColorFeet})
+		{
+			pColor->r = pColor->r * 0.7f + 0.3f;
+			pColor->g *= 0.55f;
+			pColor->b *= 0.55f;
+		}
+	}
+
 	// a wet tee looks darker and bluish
 	if(Local && GameClient()->m_Weather.Wetness() > 0.0f)
 	{

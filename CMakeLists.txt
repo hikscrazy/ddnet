@@ -1257,6 +1257,10 @@ set(EXPECTED_DATA
   audio/horror_scare.opus
   audio/horror_scream1.opus
   audio/horror_scream2.opus
+  audio/horror_step1.opus
+  audio/horror_step2.opus
+  audio/horror_step3.opus
+  audio/horror_step4.opus
   audio/horror_wind.opus
   audio/menu_tab.opus
   audio/music_menu.wv

@@ -1,6 +1,7 @@
 #include "horror.h"
 
 #include <base/math.h>
+#include <base/str.h>
 
 #include <engine/client.h>
 #include <engine/graphics.h>
@@ -26,6 +27,12 @@ void CHorror::OnInit()
 	m_ScareSample = Sound()->LoadOpus("audio/horror_scare.opus");
 	m_AmbientSample = Sound()->LoadOpus("audio/horror_ambient.opus");
 	m_CrackSample = Sound()->LoadOpus("audio/horror_crack.opus");
+	for(int i = 0; i < 4; i++)
+	{
+		char aPath[64];
+		str_format(aPath, sizeof(aPath), "audio/horror_step%d.opus", i + 1);
+		m_aStepSample[i] = Sound()->LoadOpus(aPath);
+	}
 	m_Logo = Graphics()->LoadTexture("gui_logo_horror.png", IStorage::TYPE_ALL);
 }
 
@@ -56,6 +63,19 @@ void CHorror::PlayUi(int Sample, float Volume)
 void CHorror::PlayScare()
 {
 	PlayUi(m_ScareSample, 0.8f);
+}
+
+void CHorror::PlayStep(vec2 Position, float Volume)
+{
+	const int Sample = m_aStepSample[std::min((int)(random_float() * 4.0f), 3)];
+	if(g_Config.m_SndEnable && Sample >= 0)
+		Sound()->PlayAt(CSounds::CHN_WORLD, Sample, 0, Volume, Position);
+}
+
+void CHorror::RenderTint(float Width, float Height)
+{
+	if(g_Config.m_ClHorror)
+		Graphics()->DrawRect(0.0f, 0.0f, Width, Height, ColorRGBA(0.45f, 0.0f, 0.0f, 0.13f), IGraphics::CORNER_NONE, 0.0f);
 }
 
 bool CHorror::Blackout() const
@@ -142,7 +162,7 @@ void CHorror::Steps()
 		if(m_aWalked[i] >= 56.0f)
 		{
 			m_aWalked[i] = 0.0f;
-			GameClient()->m_Sounds.PlayAt(CSounds::CHN_WORLD, SOUND_PLAYER_JUMP, 0.55f, Pos);
+			PlayStep(Pos, 0.7f);
 		}
 	}
 }
@@ -219,7 +239,7 @@ void CHorror::OnRender()
 
 	if(g_Config.m_SndEnable && m_WindSample >= 0 && (!m_WindPlaying || !Sound()->IsPlaying(m_WindSample)))
 	{
-		m_WindVoice = Sound()->Play(CSounds::CHN_GLOBAL, m_WindSample, ISound::FLAG_LOOP, 0.6f);
+		m_WindVoice = Sound()->Play(CSounds::CHN_GLOBAL, m_WindSample, ISound::FLAG_LOOP, 1.0f);
 		m_WindPlaying = true;
 	}
 
@@ -227,18 +247,39 @@ void CHorror::OnRender()
 	{
 		const int Scream = random_float() < 0.5f ? 0 : 1;
 		if(g_Config.m_SndEnable && m_aScreamSample[Scream] >= 0)
-			Sound()->Play(CSounds::CHN_GLOBAL, m_aScreamSample[Scream], 0, 0.25f + random_float() * 0.35f);
+			Sound()->Play(CSounds::CHN_GLOBAL, m_aScreamSample[Scream], 0, 0.35f + random_float() * 0.35f);
 		m_NextScream = Now + 20.0f + random_float() * 35.0f;
 	}
 
 	Steps();
 	Ghost(Now, Delta);
-	if(!m_Ghost)
-		return;
 
 	const CScreenRect Previous = Graphics()->GetScreen();
 	const vec2 Center = GameClient()->m_Camera.m_Center;
 	Graphics()->MapScreen(Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom));
+	// blood running down the tees
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(0.5f, 0.0f, 0.0f, 0.9f);
+	for(int i = 0; i < MAX_CLIENTS; i++)
+	{
+		if(!GameClient()->m_Snap.m_aCharacters[i].m_Active)
+			continue;
+		const vec2 Pos = GameClient()->m_aClients[i].m_RenderPos;
+		for(int Drop = 0; Drop < 5; Drop++)
+		{
+			const float Progress = std::fmod(Now * (0.25f + 0.07f * Drop) + i * 0.37f + Drop * 0.53f, 1.0f);
+			const IGraphics::CQuadItem Quad(Pos.x - 16.0f + Drop * 7.0f + (i + Drop) % 3, Pos.y - 14.0f + Progress * 26.0f, 2.5f, 4.0f + 5.0f * Progress);
+			Graphics()->QuadsDrawTL(&Quad, 1);
+		}
+	}
+	Graphics()->QuadsEnd();
+
+	if(!m_Ghost)
+	{
+		Graphics()->MapScreen(Previous);
+		return;
+	}
 	// a black tee, half visible
 	CTeeRenderInfo Info;
 	Info.Apply(GameClient()->m_Skins.Find("default"));
