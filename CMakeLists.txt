@@ -1254,6 +1254,9 @@ set(EXPECTED_DATA
   audio/horror_ambient.opus
   audio/horror_breath.opus
   audio/horror_crack.opus
+  audio/horror_hook1.opus
+  audio/horror_hook2.opus
+  audio/horror_hook3.opus
   audio/horror_scare.opus
   audio/horror_scream1.opus
   audio/horror_scream2.opus
@@ -1682,6 +1685,11 @@ set(EXPECTED_DATA
   gui_icons.png
   gui_logo.png
   gui_logo_horror.png
+  hik_blood1.png
+  hik_blood2.png
+  hik_blood3.png
+  hik_blood4.png
+  hik_skull.png
   hud.png
   languages/README.txt
   languages/arabic.txt
