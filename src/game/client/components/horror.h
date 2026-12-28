@@ -8,6 +8,9 @@
 #include <engine/sound.h>
 
 #include <game/client/component.h>
+#include <game/client/ui_rect.h>
+
+#include <vector>
 
 // Scary atmosphere: wind, distant screams, breathing behind the own tee together
 // with a dark figure which disappears when the tee looks at it, and steps.
@@ -18,6 +21,8 @@ class CHorror : public CComponent
 	int m_aScreamSample[2] = {-1, -1};
 	int m_ScareSample = -1;
 	int m_aStepSample[4] = {-1, -1, -1, -1};
+	int m_aHookSample[3] = {-1, -1, -1};
+	IGraphics::CTextureHandle m_aBlood[4];
 
 	ISound::CVoiceHandle m_WindVoice;
 	ISound::CVoiceHandle m_BreathVoice;
@@ -28,8 +33,15 @@ class CHorror : public CComponent
 	float m_NextBreath = 0.0f;
 	float m_GhostSince = 0.0f;
 	bool m_Ghost = false;
-	float m_GhostSide = 1.0f;
 	vec2 m_GhostPos = vec2(0.0f, 0.0f);
+
+	// the pieces of the broken button on the map
+	vec2 m_aShardPos[4];
+	bool m_aShardPlaced[4] = {false};
+	float m_NextPlace = 0.0f;
+	// reachable places where a tee can stand, by the way to them from the own tee
+	void FindSpots(std::vector<vec2> &vSpots, int MinDistance, int MaxDistance) const;
+	void Shards(float Now);
 
 	vec2 m_aLastPos[MAX_CLIENTS];
 	float m_aWalked[MAX_CLIENTS] = {0.0f};
@@ -53,6 +65,7 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
 	void OnReset() override;
+	void OnMapLoad() override;
 	void OnRender() override;
 
 	bool Blackout() const;
@@ -67,6 +80,14 @@ public:
 	void CollectShard(int Index);
 	void PlayScare();
 	void PlayCrack(float Volume) { PlayUi(m_CrackSample, Volume); }
+	// hook on a block, on a tee, into the air, with echo
+	void PlayHook(int Type, vec2 Position, float Volume);
+	// blood running down from the top of a button, with falling drops
+	void DrawBlood(const CUIRect &Rect, const void *pId) const;
+	// buttons shake rarely for 3 seconds
+	vec2 Shake(const void *pId) const;
+	// since when the broken button is falling, set when it is seen for the first time
+	float m_FallStart = -1.0f;
 	// a step with a strong echo
 	void PlayStep(vec2 Position, float Volume);
 	// slightly red screen, like blood

@@ -206,6 +206,7 @@ public:
 	CSightShadow m_SightShadow;
 	CColonization m_Colonization;
 	CWeather m_Weather;
+	CFogLayer m_FogLayer;
 	CBackground m_Background;
 	CMenuBackground m_MenuBackground;
 

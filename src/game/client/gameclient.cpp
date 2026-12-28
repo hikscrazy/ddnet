@@ -155,6 +155,7 @@ void CGameClient::OnConsoleInit()
 					      &m_NamePlates,
 					      &m_Weather,
 					      &m_SightShadow, // after the world, so everything in it gets dark
+					      &m_FogLayer,
 					      &m_Hud,
 					      &m_Spectator,
 					      &m_Emoticon,

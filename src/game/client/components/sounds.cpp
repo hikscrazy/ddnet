@@ -172,7 +172,7 @@ void CSounds::ClearQueue()
 	m_QueueWaitTime = time();
 }
 
-// the sounds which stay in the scary atmosphere: steps and hammer
+// the sounds which stay in the scary atmosphere: steps and hook
 static bool Muted(int SetId)
 {
 	if(!g_Config.m_ClHorror)
@@ -184,8 +184,10 @@ static bool Muted(int SetId)
 	case SOUND_BODY_LAND:
 	case SOUND_PLAYER_SKID:
 	case SOUND_NINJA_FIRE:
-	case SOUND_HAMMER_FIRE:
-	case SOUND_HAMMER_HIT:
+	case SOUND_HOOK_LOOP:
+	case SOUND_HOOK_ATTACH_GROUND:
+	case SOUND_HOOK_ATTACH_PLAYER:
+	case SOUND_HOOK_NOATTACH:
 		return false;
 	default:
 		return true;
@@ -234,6 +236,12 @@ void CSounds::PlayAt(int Channel, int SetId, float Volume, vec2 Position)
 	if(g_Config.m_ClHorror && SetId == SOUND_PLAYER_JUMP && !GameClient()->m_SuppressEvents)
 	{
 		GameClient()->m_Horror.PlayStep(Position, Volume);
+		return;
+	}
+	// and the hook echoes too
+	if(g_Config.m_ClHorror && !GameClient()->m_SuppressEvents && (SetId == SOUND_HOOK_ATTACH_GROUND || SetId == SOUND_HOOK_ATTACH_PLAYER || SetId == SOUND_HOOK_NOATTACH))
+	{
+		GameClient()->m_Horror.PlayHook(SetId == SOUND_HOOK_ATTACH_GROUND ? 0 : (SetId == SOUND_HOOK_ATTACH_PLAYER ? 1 : 2), Position, Volume);
 		return;
 	}
 	PlaySampleAt(Channel, GetSampleId(SetId), 0, Volume, Position);

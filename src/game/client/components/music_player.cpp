@@ -255,7 +255,7 @@ void CMusicPlayer::RenderBreaking()
 		m_Cracked = false;
 	}
 	const float Age = Now - m_JoinTime;
-	if(Age > 3.8f)
+	if(Age > 3.7f)
 		return;
 	const float Fall = std::max(Age - 2.0f, 0.0f);
 	if(Fall > 0.0f && !m_Cracked)
@@ -267,7 +267,7 @@ void CMusicPlayer::RenderBreaking()
 	float Left, Width;
 	Layout(Left, Width);
 	Graphics()->MapScreenToSize(300.0f * Graphics()->ScreenAspect(), 300.0f);
-	const float Alpha = std::clamp(1.0f - (Fall - 0.9f) / 0.9f, 0.0f, 1.0f);
+	const float Alpha = 1.0f;
 	const float Middle = Width / 2.0f;
 	// a point of a half which is falling and turning around its middle
 	const auto &&Moved = [&](int Side, float x, float y) {
@@ -275,7 +275,7 @@ void CMusicPlayer::RenderBreaking()
 		const vec2 Point = vec2(x - Middle, y - BAR_HEIGHT / 2.0f) - Center;
 		const float Angle = Side * Fall * Fall * 0.9f;
 		const vec2 Turned(Point.x * std::cos(Angle) - Point.y * std::sin(Angle), Point.x * std::sin(Angle) + Point.y * std::cos(Angle));
-		return vec2(Left + Middle, BAR_TOP + BAR_HEIGHT / 2.0f) + Center + Turned + vec2(Side * Fall * 25.0f, Fall * Fall * 90.0f);
+		return vec2(Left + Middle, BAR_TOP + BAR_HEIGHT / 2.0f) + Center + Turned + vec2(Side * Fall * 25.0f, Fall * Fall * 135.0f);
 	};
 
 	Graphics()->TextureClear();

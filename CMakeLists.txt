@@ -2709,6 +2709,7 @@ if(CLIENT)
     components/ghost.h
     components/horror.cpp
     components/horror.h
+    components/horror_blood.h
     components/hud.cpp
     components/hud.h
     components/important_alert.cpp

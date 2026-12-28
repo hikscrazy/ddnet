@@ -70,10 +70,19 @@ public:
 	void OnMapLoad() override;
 	void OnStateChange(int NewState, int OldState) override;
 	void OnRender() override;
+	void RenderFogLayer();
 	// drawn on top of the whole world
 	void RenderFlash(float Width, float Height);
 	float Wetness() const { return m_Wetness; }
 	void PlayTabSound();
+};
+
+// draws the fog after the sight shadows
+class CFogLayer : public CComponent
+{
+public:
+	int Sizeof() const override { return sizeof(*this); }
+	void OnRender() override;
 };
 
 #endif

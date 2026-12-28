@@ -218,8 +218,9 @@ void CWeather::OnStateChange(int NewState, int OldState)
 
 void CWeather::UpdateSound()
 {
-	const float Volume = std::min(m_Intensity / 3.0f, 1.0f) * g_Config.m_ClRainVolume / 100.0f;
-	const bool Wanted = g_Config.m_SndEnable && !g_Config.m_ClHorror && Volume > 0.01f && m_RainSample >= 0;
+	// in the scary mode the rain always has the volume 30, the setting stays as it is
+	const float Volume = g_Config.m_ClHorror ? (m_Intensity > 0.2f ? 0.3f : 0.0f) : std::min(m_Intensity / 3.0f, 1.0f) * g_Config.m_ClRainVolume / 100.0f;
+	const bool Wanted = g_Config.m_SndEnable && Volume > 0.01f && m_RainSample >= 0;
 	if(Wanted && (!m_RainPlaying || !Sound()->IsPlaying(m_RainSample)))
 	{
 		m_RainVoice = Sound()->Play(CSounds::CHN_GLOBAL, m_RainSample, ISound::FLAG_LOOP, Volume);
@@ -423,18 +424,20 @@ void CWeather::PlayTabSound()
 
 void CWeather::RenderFog(const CScreenRect &World, float Delta)
 {
-	const bool Active = g_Config.m_ClFogOpacity > 0 && (!g_Config.m_ClFogRainOnly || m_Intensity > 0.2f);
+	// there is always fog in the scary mode
+	const bool Horror = g_Config.m_ClHorror;
+	const bool Active = Horror || (g_Config.m_ClFogOpacity > 0 && (!g_Config.m_ClFogRainOnly || m_Intensity > 0.2f));
 	m_FogLevel = std::clamp(m_FogLevel + (Active ? Delta : -Delta) * 0.5f, 0.0f, 1.0f);
-	const float Alpha = m_FogLevel * g_Config.m_ClFogOpacity / 100.0f;
+	const float Alpha = m_FogLevel * (Horror ? std::max(g_Config.m_ClFogOpacity, 65) : g_Config.m_ClFogOpacity) / 100.0f;
 	if(Alpha <= 0.0f)
 		return;
 
 	// clear around the middle of the screen, then fading into white
 	const vec2 Center = (World.m_TopLeft + World.m_BottomRight) / 2.0f;
-	const float Clear = g_Config.m_ClFogDistance * 32.0f;
-	const float Full = Clear + g_Config.m_ClFogSoftness * 32.0f;
+	const float Clear = (Horror ? std::min(g_Config.m_ClFogDistance, 5) : g_Config.m_ClFogDistance) * 32.0f;
+	const float Full = Clear + (Horror ? 9 : g_Config.m_ClFogSoftness) * 32.0f;
 	const float Far = std::max(length(World.m_BottomRight - World.m_TopLeft), Full) + 100.0f;
-	const ColorRGBA White(0.93f, 0.94f, 0.96f, Alpha);
+	const ColorRGBA White = Horror ? ColorRGBA(0.5f, 0.52f, 0.55f, Alpha) : ColorRGBA(0.93f, 0.94f, 0.96f, Alpha);
 	const ColorRGBA None = White.WithAlpha(0.0f);
 
 	Graphics()->TextureClear();
@@ -562,9 +565,6 @@ void CWeather::OnRender()
 	}
 	Graphics()->QuadsEnd();
 
-	// before the lightning, so that it shines through
-	RenderFog(World, Delta);
-
 	// random lightning into a block while it rains
 	if(g_Config.m_ClRainLightning && m_Intensity > 0.5f)
 	{
@@ -596,6 +596,39 @@ void CWeather::OnRender()
 		}
 	}
 
+
+
+	Graphics()->MapScreen(Previous);
+}
+
+void CWeather::RenderFlash(float Width, float Height)
+{
+	const float Age = Client()->LocalTime() - m_BoltTime;
+	if(Age < 0.0f || Age >= BOLT_DURATION || g_Config.m_ClLightningFlash <= 0)
+		return;
+	const float Fade = 1.0f - Age / BOLT_DURATION;
+	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClLightningHue / 360.0f, 1.0f, 0.88f));
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(Color.WithAlpha(std::min(Fade * 1.3f, 1.0f) * g_Config.m_ClLightningFlash / 100.0f));
+	const IGraphics::CQuadItem Quad(0.0f, 0.0f, Width, Height);
+	Graphics()->QuadsDrawTL(&Quad, 1);
+	Graphics()->QuadsEnd();
+}
+
+// above the sight shadows, so they do not cover the fog; lightning shines through
+void CWeather::RenderFogLayer()
+{
+	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
+		return;
+	const float Now = Client()->LocalTime();
+	const float Delta = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
+	const CScreenRect Previous = Graphics()->GetScreen();
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+	const CScreenRect World = Graphics()->MapScreenToWorld(Center.x, Center.y, 100.0f, 100.0f, 100.0f, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom);
+	Graphics()->MapScreen(World);
+	RenderFog(World, Delta);
+
 	const float Age = Now - m_BoltTime;
 	if(Age >= 0.0f && Age < BOLT_DURATION)
 	{
@@ -618,21 +651,10 @@ void CWeather::OnRender()
 		Graphics()->QuadsEnd();
 		Graphics()->BlendNormal();
 	}
-
 	Graphics()->MapScreen(Previous);
 }
 
-void CWeather::RenderFlash(float Width, float Height)
+void CFogLayer::OnRender()
 {
-	const float Age = Client()->LocalTime() - m_BoltTime;
-	if(Age < 0.0f || Age >= BOLT_DURATION || g_Config.m_ClLightningFlash <= 0)
-		return;
-	const float Fade = 1.0f - Age / BOLT_DURATION;
-	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClLightningHue / 360.0f, 1.0f, 0.88f));
-	Graphics()->TextureClear();
-	Graphics()->QuadsBegin();
-	Graphics()->SetColor(Color.WithAlpha(std::min(Fade * 1.3f, 1.0f) * g_Config.m_ClLightningFlash / 100.0f));
-	const IGraphics::CQuadItem Quad(0.0f, 0.0f, Width, Height);
-	Graphics()->QuadsDrawTL(&Quad, 1);
-	Graphics()->QuadsEnd();
+	GameClient()->m_Weather.RenderFogLayer();
 }
