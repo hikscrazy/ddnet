@@ -2793,6 +2793,8 @@ if(CLIENT)
     components/statboard.h
     components/touch_controls.cpp
     components/touch_controls.h
+    components/voice_chat.cpp
+    components/voice_chat.h
     components/voting.cpp
     components/voting.h
     components/weather.cpp

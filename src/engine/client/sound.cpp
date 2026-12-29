@@ -55,6 +55,19 @@ unsigned CSound::AdvanceVoice(CVoice &Voice, unsigned Frames)
 	return Advanced;
 }
 
+void CSound::AddVoiceChat(const short *pData, int Frames, float Volume, int64_t &Position)
+{
+	const int OutFrames = (int64_t)Frames * m_MixingRate / 48000;
+	const int Scale = std::clamp((int)(Volume * 255.0f), 0, 1020);
+	const CLockScope LockScope(m_SoundLock);
+	// too late or too far ahead: start again with a short delay against stutter
+	if(Position < m_ChatRead || Position > m_ChatRead + m_MixingRate)
+		Position = m_ChatRead + m_MixingRate * 12 / 100;
+	for(int i = 0; i < OutFrames; i++)
+		m_aChat[(Position + i) % CHAT_SIZE] += pData[(int64_t)i * 48000 / m_MixingRate] * Scale;
+	Position += OutFrames;
+}
+
 void CSound::Mix(short *pFinalOut, unsigned Frames)
 {
 	Frames = std::min(Frames, m_MaxFrames);
@@ -168,6 +181,15 @@ void CSound::Mix(short *pFinalOut, unsigned Frames)
 			pInR += Step;
 		}
 	}
+
+	for(unsigned i = 0; i < Frames; i++)
+	{
+		int &Chat = m_aChat[(m_ChatRead + i) % CHAT_SIZE];
+		m_pMixBuffer[i * 2] += Chat;
+		m_pMixBuffer[i * 2 + 1] += Chat;
+		Chat = 0;
+	}
+	m_ChatRead += Frames;
 
 	m_SoundLock.unlock();
 

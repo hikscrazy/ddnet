@@ -358,16 +358,49 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		CUIRect Bottom, Caption;
 		MainView.HSplitBottom(36.0f, &MainView, &Bottom);
 		MainView.HSplitBottom(34.0f, &MainView, &Caption);
-		static bool s_Colors = false;
-		static CButtonContainer s_MainTab, s_ColorsTab;
+		static int s_SubPage = 0;
+		static CButtonContainer s_MainTab, s_ColorsTab, s_VoiceTab;
 		NextRow();
 		CUIRect Left, Right;
-		Option.VSplitMid(&Left, &Right, 6.0f);
-		if(DoButton_Menu(&s_MainTab, "Основное", !s_Colors, &Left))
-			s_Colors = false;
-		if(DoButton_Menu(&s_ColorsTab, "Рандом цвета", s_Colors, &Right))
-			s_Colors = true;
-		if(s_Colors)
+		CUIRect Middle;
+		Option.VSplitLeft(Option.w / 3.0f, &Left, &Middle);
+		Middle.VSplitMid(&Middle, &Right, 6.0f);
+		Left.VSplitRight(6.0f, &Left, nullptr);
+		if(DoButton_Menu(&s_MainTab, "Основное", s_SubPage == 0, &Left))
+			s_SubPage = 0;
+		if(DoButton_Menu(&s_ColorsTab, "Рандом цвета", s_SubPage == 1, &Middle))
+			s_SubPage = 1;
+		if(DoButton_Menu(&s_VoiceTab, "Голосовой чат", s_SubPage == 2, &Right))
+			s_SubPage = 2;
+		if(s_SubPage == 2)
+		{
+			NextRow();
+			if(DoButton_CheckBox(&g_Config.m_ClVoice, "Голосовой чат", g_Config.m_ClVoice, &Option))
+				g_Config.m_ClVoice ^= 1;
+			NextRow();
+			Ui()->DoScrollbarOption(&g_Config.m_ClVoiceX, &g_Config.m_ClVoiceX, &Option, "Кнопка: влево-вправо", 0, 100);
+			NextRow();
+			Ui()->DoScrollbarOption(&g_Config.m_ClVoiceY, &g_Config.m_ClVoiceY, &Option, "Кнопка: вверх-вниз", 0, 100);
+			NextRow();
+			Ui()->DoScrollbarOption(&g_Config.m_ClVoiceVolume, &g_Config.m_ClVoiceVolume, &Option, "Громкость голосов, %", 0, 300);
+			NextRow();
+			CUIRect Name, Box;
+			Option.VSplitLeft(140.0f, &Name, &Box);
+			Ui()->DoLabel(&Name, "Пароль комнаты", 14.0f, TEXTALIGN_ML);
+			static CLineInput s_RoomInput(g_Config.m_ClVoiceRoom, sizeof(g_Config.m_ClVoiceRoom));
+			Ui()->DoClearableEditBox(&s_RoomInput, &Box, 14.0f);
+			NextRow();
+			const char *pStatus = !g_Config.m_ClVoice ? "Выключен" :
+					      GameClient()->m_VoiceChat.MicFailed() ? "Нет доступа к микрофону" :
+					      Client()->State() != IClient::STATE_ONLINE ? "Заработает на сервере" :
+					      GameClient()->m_VoiceChat.Connected() ? "Подключено" : "Подключение...";
+			Ui()->DoLabel(&Option, pStatus, 14.0f, TEXTALIGN_ML);
+			NextRow();
+			Ui()->DoLabel(&Option, "Слышат те, у кого HikClient, на том же сервере и с тем же паролем", 12.0f, TEXTALIGN_ML);
+			// shows where the button is
+			GameClient()->m_VoiceChat.RenderButton();
+		}
+		else if(s_SubPage == 1)
 		{
 			NextRow();
 			if(DoButton_CheckBox(&g_Config.m_ClColorCycle, "Менять цвета Тии", g_Config.m_ClColorCycle, &Option))

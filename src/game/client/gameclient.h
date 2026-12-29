@@ -73,6 +73,7 @@
 #include "components/spectator.h"
 #include "components/statboard.h"
 #include "components/touch_controls.h"
+#include "components/voice_chat.h"
 #include "components/voting.h"
 #include "components/weather.h"
 
@@ -169,6 +170,7 @@ public:
 	CChat m_Chat;
 	CHorror m_Horror;
 	CMusicPlayer m_MusicPlayer;
+	CVoiceChat m_VoiceChat;
 	CCensor m_Censor;
 	CMotd m_Motd;
 	CBroadcast m_Broadcast;

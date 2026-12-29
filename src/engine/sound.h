@@ -8,6 +8,8 @@
 #include <engine/kernel.h>
 #include <engine/storage.h>
 
+#include <cstdint>
+
 class ISound : public IInterface
 {
 	MACRO_INTERFACE("sound")
@@ -95,6 +97,8 @@ public:
 	virtual bool IsPlaying(int SampleId) = 0;
 
 	virtual int MixingRate() const = 0;
+	// adds 48 kHz mono sound of another player, Position keeps the place of that player in the mixer
+	virtual void AddVoiceChat(const short *pData, int Frames, float Volume, int64_t &Position) = 0;
 	virtual void Mix(short *pFinalOut, unsigned Frames) = 0;
 
 	// useful for thread synchronization

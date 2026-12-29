@@ -91,6 +91,11 @@ class CSound : public IEngineSound
 	std::atomic<int> m_SoundVolume = 100;
 	int m_MixingRate = 48000;
 
+	// ring buffer with the voice chat, not yet mixed
+	static constexpr int CHAT_SIZE = 96000;
+	int m_aChat[CHAT_SIZE] GUARDED_BY(m_SoundLock) = {0};
+	int64_t m_ChatRead GUARDED_BY(m_SoundLock) = 0;
+
 	class IEngineGraphics *m_pGraphics = nullptr;
 	IStorage *m_pStorage = nullptr;
 
@@ -153,6 +158,7 @@ public:
 	bool IsPlaying(int SampleId) override REQUIRES(!m_SoundLock);
 
 	int MixingRate() const override { return m_MixingRate; }
+	void AddVoiceChat(const short *pData, int Frames, float Volume, int64_t &Position) override REQUIRES(!m_SoundLock);
 	void Mix(short *pFinalOut, unsigned Frames) override REQUIRES(!m_SoundLock);
 
 	void PauseAudioDevice() override;

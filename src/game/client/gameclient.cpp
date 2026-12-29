@@ -170,6 +170,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Statboard,
 					      &m_Motd,
 					      &m_MusicPlayer,
+					      &m_VoiceChat,
 					      &m_Menus,
 					      &m_KeyBinder,
 					      &m_GameConsole,
@@ -187,6 +188,7 @@ void CGameClient::OnConsoleInit()
 						  &m_ImportantAlert,
 						  &m_Menus,
 						  &m_MusicPlayer,
+						  &m_VoiceChat,
 						  &m_Controls,
 						  &m_TouchControls,
 						  &m_Binds});
