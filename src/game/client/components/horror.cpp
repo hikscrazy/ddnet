@@ -53,7 +53,6 @@ void CHorror::OnInit()
 
 void CHorror::Silence()
 {
-	m_Glitch = 0.0f;
 	m_LastAttackTick = -1;
 	if(m_WindPlaying)
 		Sound()->StopVoice(m_WindVoice);
@@ -62,7 +61,6 @@ void CHorror::Silence()
 		Sound()->StopVoice(m_BreathVoice);
 	m_Ghost = false;
 	m_NextScream = m_NextGhost = 0.0f;
-	m_Glitch = 0.0f;
 	m_LastAttackTick = -1;
 }
 
@@ -96,13 +94,13 @@ void CHorror::PlayStep(vec2 Position, float Volume)
 {
 	const int Sample = m_aStepSample[std::min((int)(random_float() * 4.0f), 3)];
 	if(g_Config.m_SndEnable && Sample >= 0)
-		Sound()->PlayAt(CSounds::CHN_WORLD, Sample, 0, Volume, Position);
+		Sound()->PlayAt(CSounds::CHN_WORLD, Sample, 0, Volume * 0.6f, Position);
 }
 
 void CHorror::PlayHook(int Type, vec2 Position, float Volume)
 {
 	if(g_Config.m_SndEnable && m_aHookSample[Type] >= 0)
-		Sound()->PlayAt(CSounds::CHN_WORLD, m_aHookSample[Type], 0, Volume, Position);
+		Sound()->PlayAt(CSounds::CHN_WORLD, m_aHookSample[Type], 0, Volume * 0.6f, Position);
 }
 
 static unsigned HashId(const void *pId)
@@ -266,33 +264,6 @@ void CHorror::RenderTint(float Width, float Height)
 		return;
 	Graphics()->DrawRect(0.0f, 0.0f, Width, Height, ColorRGBA(0.45f, 0.0f, 0.0f, 0.13f), IGraphics::CORNER_NONE, 0.0f);
 
-	if(m_Glitch > 0.0f)
-	{
-		// torn stripes and blocks which change 16 times a second
-		unsigned Seed = (unsigned)(Client()->GlobalTime() * 16.0f) * 2654435761u + 1;
-		const auto &&Random = [&Seed]() {
-			Seed ^= Seed << 13;
-			Seed ^= Seed >> 17;
-			Seed ^= Seed << 5;
-			return (Seed % 1000) / 1000.0f;
-		};
-		const ColorRGBA aColors[4] = {ColorRGBA(1.0f, 0.0f, 0.0f, 1.0f), ColorRGBA(0.0f, 0.9f, 0.9f, 1.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 1.0f), ColorRGBA(0.8f, 0.8f, 0.8f, 1.0f)};
-		const int Stripes = 3 + (int)(m_Glitch * 28.0f);
-		for(int i = 0; i < Stripes; i++)
-		{
-			ColorRGBA Color = aColors[(int)(Random() * 3.99f)];
-			Color.a = 0.15f + 0.45f * m_Glitch * Random();
-			const bool Block = Random() < 0.2f;
-			const float w = Block ? 10.0f + Random() * 50.0f : Width * (0.3f + Random() * 0.7f);
-			const float x = Random() * (Width - w * 0.5f) - w * 0.25f;
-			const float y = Random() * Height;
-			const float h = Block ? 4.0f + Random() * 18.0f : 0.6f + Random() * 3.5f * m_Glitch;
-			Graphics()->DrawRect(x, y, w, h, Color, IGraphics::CORNER_NONE, 0.0f);
-		}
-		if(Random() < 0.12f * m_Glitch)
-			Graphics()->DrawRect(0.0f, 0.0f, Width, Height, ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f * m_Glitch), IGraphics::CORNER_NONE, 0.0f);
-	}
-
 	if(!g_Config.m_ClHorrorBroken || !GameClient()->m_Snap.m_pLocalCharacter)
 		return;
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
@@ -407,38 +378,36 @@ void CHorror::Steps()
 	}
 }
 
-// a way for the figure to a random place near the own tee
+// a way for the figure to a random place around itself, it does not care about the tee
 bool CHorror::NewPath()
 {
-	std::vector<vec2> vSpots;
-	FindSpots(vSpots, 1, 30);
-	if(vSpots.empty())
-		return false;
 	const int Width = Collision()->GetWidth();
 	std::vector<int> vDistance, vParent, vOrder;
-	Flood(m_GhostCore.m_Pos, 90, vDistance, vParent, vOrder);
-	for(int Try = 0; Try < 10; Try++)
+	Flood(m_GhostCore.m_Pos, 45, vDistance, vParent, vOrder);
+	std::vector<int> vTargets;
+	for(const int Index : vOrder)
 	{
-		const vec2 Target = vSpots[std::min((size_t)(random_float() * vSpots.size()), vSpots.size() - 1)];
-		int Index = (int)(Target.y / 32.0f) * Width + (int)(Target.x / 32.0f);
-		if(vDistance[Index] < 4)
-			continue;
-		m_vPath.clear();
-		for(; Index >= 0; Index = vParent[Index])
-			m_vPath.push_back(TileCenter(Index, Width));
-		std::reverse(m_vPath.begin(), m_vPath.end());
-		m_PathAt = 0;
-		m_StuckTicks = 0;
-		return true;
+		const vec2 Pos = TileCenter(Index, Width);
+		if(vDistance[Index] >= 8 && Collision()->CheckPoint(Pos.x, Pos.y + 32.0f))
+			vTargets.push_back(Index);
 	}
-	return false;
+	if(vTargets.empty())
+		return false;
+	m_vPath.clear();
+	for(int Index = vTargets[std::min((size_t)(random_float() * vTargets.size()), vTargets.size() - 1)]; Index >= 0; Index = vParent[Index])
+		m_vPath.push_back(TileCenter(Index, Width));
+	std::reverse(m_vPath.begin(), m_vPath.end());
+	m_PathAt = 0;
+	m_StuckTicks = 0;
+	return true;
 }
 
 bool CHorror::SpawnGhost()
 {
 	const vec2 Tee = GameClient()->m_LocalCharacterPos;
 	std::vector<vec2> vSpots;
-	FindSpots(vSpots, 10, 35);
+	// anywhere on the map
+	FindSpots(vSpots, 10, Collision()->GetWidth() * Collision()->GetHeight());
 	// not right next to the tee behind a wall
 	vSpots.erase(std::remove_if(vSpots.begin(), vSpots.end(), [&](vec2 Spot) { return distance(Spot, Tee) < 320.0f; }), vSpots.end());
 	if(vSpots.empty())
@@ -541,7 +510,6 @@ void CHorror::TickGhost()
 void CHorror::Ghost(float Now, float Delta)
 {
 	const CNetObj_Character *pCharacter = GameClient()->m_Snap.m_pLocalCharacter;
-	m_Glitch = 0.0f;
 	if(!pCharacter)
 	{
 		if(m_Ghost)
@@ -583,8 +551,6 @@ void CHorror::Ghost(float Now, float Delta)
 		m_NextBreath = Now + 4.5f;
 	}
 
-	m_Glitch = std::clamp((380.0f - distance(Tee, m_GhostPos)) / 300.0f, 0.0f, 1.0f);
-
 	// only a hit with the hammer makes it disappear
 	const vec2 Mouse = GameClient()->m_Controls.m_aMousePos[g_Config.m_ClDummy];
 	const vec2 Hit = Tee + (length(Mouse) > 0.1f ? normalize(Mouse) : vec2(1.0f, 0.0f)) * 21.0f;
@@ -594,8 +560,7 @@ void CHorror::Ghost(float Now, float Delta)
 		PlayScare();
 		GameClient()->m_Shop.AddCoins(CShop::FIGURE_REWARD);
 		m_Ghost = false;
-		m_Glitch = 0.0f;
-		m_NextGhost = Now + 4.0f + random_float() * 8.0f;
+			m_NextGhost = Now + 4.0f + random_float() * 8.0f;
 	}
 }
 

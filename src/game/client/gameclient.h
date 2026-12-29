@@ -693,9 +693,23 @@ public:
 	void SendSkinChange7(bool Dummy);
 	// Returns true if the requested skin change got applied by the server
 	bool GotWantedSkin7(bool Dummy);
+private:
+	// what the server has got, it allows a change only every 5 seconds
+	bool m_CycleOn = false;
+	float m_NextCycleSend = 0.0f;
+	unsigned m_CycleBody = 0;
+	unsigned m_CycleFeet = 0;
+	void UpdateColorCycle();
+	int OwnUseCustom(bool Dummy) const;
+	int OwnColorBody(bool Dummy) const;
+	int OwnColorFeet(bool Dummy) const;
+
+public:
 	void SendInfo(bool Start);
 	static bool DevPasswordOk(const char *pPassword);
 	static bool IsDeveloper();
+	// the color of the changing colors at this moment, Offset 1 = one color ahead
+	ColorHSLA CycleColor(int Offset) const;
 	void SendDummyInfo(bool Start) override;
 	void SendKill() const;
 	void SendReadyChange7(); // NOLINT(readability-make-member-function-const)

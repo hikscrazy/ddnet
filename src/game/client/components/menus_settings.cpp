@@ -358,6 +358,32 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		CUIRect Bottom, Caption;
 		MainView.HSplitBottom(36.0f, &MainView, &Bottom);
 		MainView.HSplitBottom(34.0f, &MainView, &Caption);
+		static bool s_Colors = false;
+		static CButtonContainer s_MainTab, s_ColorsTab;
+		NextRow();
+		CUIRect Left, Right;
+		Option.VSplitMid(&Left, &Right, 6.0f);
+		if(DoButton_Menu(&s_MainTab, "Основное", !s_Colors, &Left))
+			s_Colors = false;
+		if(DoButton_Menu(&s_ColorsTab, "Рандом цвета", s_Colors, &Right))
+			s_Colors = true;
+		if(s_Colors)
+		{
+			NextRow();
+			if(DoButton_CheckBox(&g_Config.m_ClColorCycle, "Менять цвета Тии", g_Config.m_ClColorCycle, &Option))
+				g_Config.m_ClColorCycle ^= 1;
+			NextRow();
+			Ui()->DoScrollbarOption(&g_Config.m_ClColorCycleSpeed, &g_Config.m_ClColorCycleSpeed, &Option, "Скорость", 1, 100);
+			NextRow();
+			static CButtonContainer s_aReset[3];
+			DoLine_ColorPicker(&s_aReset[0], 25.0f, 13.0f, 5.0f, &MainView, "Цвет 1", &g_Config.m_ClColorCycle1, color_cast<ColorRGBA>(ColorHSLA(65408)), false);
+			DoLine_ColorPicker(&s_aReset[1], 25.0f, 13.0f, 5.0f, &MainView, "Цвет 2", &g_Config.m_ClColorCycle2, color_cast<ColorRGBA>(ColorHSLA(5635968)), false);
+			DoLine_ColorPicker(&s_aReset[2], 25.0f, 13.0f, 5.0f, &MainView, "Цвет 3", &g_Config.m_ClColorCycle3, color_cast<ColorRGBA>(ColorHSLA(11206528)), false);
+			NextRow();
+			Ui()->DoLabel(&Option, "У тебя цвета переливаются плавно, другие видят смену раз в 6 секунд", 12.0f, TEXTALIGN_ML);
+		}
+		else
+		{
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClLocalAutoFire, "Автострельба пистолетом (DDRace)", g_Config.m_ClLocalAutoFire, &Option))
 			g_Config.m_ClLocalAutoFire ^= 1;
@@ -381,6 +407,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		NextRow();
 		if(DoButton_CheckBox(&g_Config.m_ClBubbleOwn, "Чат: показывать мои сообщения", g_Config.m_ClBubbleOwn, &Option))
 			g_Config.m_ClBubbleOwn ^= 1;
+		}
 
 		// bloody warning
 		const float WarningWidth = TextRender()->TextWidth(19.0f, "НЕ ВКЛЮЧАЙ");

@@ -640,6 +640,8 @@ void CGameClient::OnReset()
 	m_LastFlagCarrierBlue = -4;
 
 	std::fill(std::begin(m_aCheckInfo), std::end(m_aCheckInfo), -1);
+	m_CycleOn = false;
+	m_NextCycleSend = 0.0f;
 
 	// m_aDDNetVersionStr is initialized once in OnInit
 
@@ -828,6 +830,8 @@ void CGameClient::OnRender()
 	if(g_Config.m_ClDummy && !Client()->DummyConnected())
 		g_Config.m_ClDummy = 0;
 
+	UpdateColorCycle();
+
 	// resend player and dummy info if it was filtered by server
 	if(m_aLocalIds[0] >= 0 && Client()->State() == IClient::STATE_ONLINE && !m_Menus.IsActive() && WasNewTick)
 	{
@@ -847,9 +851,9 @@ void CGameClient::OnRender()
 					str_comp(m_aClients[m_aLocalIds[0]].m_aClan, g_Config.m_PlayerClan) ||
 					m_aClients[m_aLocalIds[0]].m_Country != g_Config.m_PlayerCountry ||
 					str_comp(m_aClients[m_aLocalIds[0]].m_aSkinName, g_Config.m_ClPlayerSkin) ||
-					m_aClients[m_aLocalIds[0]].m_UseCustomColor != g_Config.m_ClPlayerUseCustomColor ||
-					m_aClients[m_aLocalIds[0]].m_ColorBody != (int)g_Config.m_ClPlayerColorBody ||
-					(m_aClients[m_aLocalIds[0]].m_ColorFeet & 0x00ffffff) != (int)(g_Config.m_ClPlayerColorFeet & 0x00ffffffu))
+					m_aClients[m_aLocalIds[0]].m_UseCustomColor != OwnUseCustom(false) ||
+					m_aClients[m_aLocalIds[0]].m_ColorBody != OwnColorBody(false) ||
+					(m_aClients[m_aLocalIds[0]].m_ColorFeet & 0x00ffffff) != (int)(OwnColorFeet(false) & 0x00ffffffu))
 					SendInfo(false);
 				else
 					m_aCheckInfo[0] = -1;
@@ -879,9 +883,9 @@ void CGameClient::OnRender()
 						str_comp(m_aClients[m_aLocalIds[1]].m_aClan, g_Config.m_ClDummyClan) ||
 						m_aClients[m_aLocalIds[1]].m_Country != g_Config.m_ClDummyCountry ||
 						str_comp(m_aClients[m_aLocalIds[1]].m_aSkinName, g_Config.m_ClDummySkin) ||
-						m_aClients[m_aLocalIds[1]].m_UseCustomColor != g_Config.m_ClDummyUseCustomColor ||
-						m_aClients[m_aLocalIds[1]].m_ColorBody != (int)g_Config.m_ClDummyColorBody ||
-						(m_aClients[m_aLocalIds[1]].m_ColorFeet & 0x00ffffff) != (int)(g_Config.m_ClDummyColorFeet & 0x00ffffffu))
+						m_aClients[m_aLocalIds[1]].m_UseCustomColor != OwnUseCustom(true) ||
+						m_aClients[m_aLocalIds[1]].m_ColorBody != OwnColorBody(true) ||
+						(m_aClients[m_aLocalIds[1]].m_ColorFeet & 0x00ffffff) != (int)(OwnColorFeet(true) & 0x00ffffffu))
 						SendDummyInfo(false);
 					else
 						m_aCheckInfo[1] = -1;
@@ -3217,6 +3221,62 @@ bool CGameClient::IsDeveloper()
 	return g_Config.m_ClDeveloper && DevPasswordOk(g_Config.m_ClDevPassword);
 }
 
+ColorHSLA CGameClient::CycleColor(int Offset) const
+{
+	const unsigned aColors[3] = {g_Config.m_ClColorCycle1, g_Config.m_ClColorCycle2, g_Config.m_ClColorCycle3};
+	// seconds from one color to the next: 10 at speed 1, 0.2 at speed 100
+	const float Duration = 10.0f / (1.0f + (g_Config.m_ClColorCycleSpeed - 1) * 0.5f);
+	const float Phase = std::fmod(Client()->GlobalTime() / Duration + Offset, 3.0f);
+	const int First = std::clamp((int)Phase, 0, 2);
+	const ColorRGBA A = color_cast<ColorRGBA>(ColorHSLA(aColors[First]));
+	const ColorRGBA B = color_cast<ColorRGBA>(ColorHSLA(aColors[(First + 1) % 3]));
+	const float t = Phase - First;
+	ColorHSLA Result = color_cast<ColorHSLA>(ColorRGBA(mix(A.r, B.r, t), mix(A.g, B.g, t), mix(A.b, B.b, t), 1.0f));
+	// tees can not be darker than this
+	Result.l = std::max(Result.l, ColorHSLA::DARKEST_LGT);
+	return Result;
+}
+
+int CGameClient::OwnUseCustom(bool Dummy) const
+{
+	if(m_CycleOn)
+		return 1;
+	return Dummy ? g_Config.m_ClDummyUseCustomColor : g_Config.m_ClPlayerUseCustomColor;
+}
+
+int CGameClient::OwnColorBody(bool Dummy) const
+{
+	if(m_CycleOn)
+		return m_CycleBody;
+	return Dummy ? g_Config.m_ClDummyColorBody : g_Config.m_ClPlayerColorBody;
+}
+
+int CGameClient::OwnColorFeet(bool Dummy) const
+{
+	if(m_CycleOn)
+		return m_CycleFeet;
+	return Dummy ? g_Config.m_ClDummyColorFeet : g_Config.m_ClPlayerColorFeet;
+}
+
+// tells the server the current color, the settings of the tee stay as they are
+void CGameClient::UpdateColorCycle()
+{
+	const float Now = Client()->GlobalTime();
+	if(Client()->State() != IClient::STATE_ONLINE || m_pClient->IsSixup() || m_aLocalIds[0] < 0 || Now < m_NextCycleSend || (!g_Config.m_ClColorCycle && !m_CycleOn))
+		return;
+	m_NextCycleSend = Now + 6.0f;
+	m_CycleOn = g_Config.m_ClColorCycle;
+	const auto &&ToTee = [](ColorHSLA Color) {
+		Color.l = (Color.l - ColorHSLA::DARKEST_LGT) / (1.0f - ColorHSLA::DARKEST_LGT);
+		return Color.Pack(false);
+	};
+	m_CycleBody = ToTee(CycleColor(0));
+	m_CycleFeet = ToTee(CycleColor(1));
+	SendInfo(false);
+	if(Client()->DummyConnected())
+		SendDummyInfo(false);
+}
+
 void CGameClient::SendInfo(bool Start)
 {
 	if(m_pClient->IsSixup())
@@ -3249,9 +3309,9 @@ void CGameClient::SendInfo(bool Start)
 		Msg.m_pClan = g_Config.m_PlayerClan;
 		Msg.m_Country = g_Config.m_PlayerCountry;
 		Msg.m_pSkin = g_Config.m_ClPlayerSkin;
-		Msg.m_UseCustomColor = g_Config.m_ClPlayerUseCustomColor;
-		Msg.m_ColorBody = g_Config.m_ClPlayerColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClPlayerColorFeet, IsDeveloper());
+		Msg.m_UseCustomColor = OwnUseCustom(false);
+		Msg.m_ColorBody = OwnColorBody(false);
+		Msg.m_ColorFeet = MarkColor(OwnColorFeet(false), IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_MAIN, &Packer, MSGFLAG_VITAL);
@@ -3291,9 +3351,9 @@ void CGameClient::SendDummyInfo(bool Start)
 		Msg.m_pClan = g_Config.m_ClDummyClan;
 		Msg.m_Country = g_Config.m_ClDummyCountry;
 		Msg.m_pSkin = g_Config.m_ClDummySkin;
-		Msg.m_UseCustomColor = g_Config.m_ClDummyUseCustomColor;
-		Msg.m_ColorBody = g_Config.m_ClDummyColorBody;
-		Msg.m_ColorFeet = MarkColor(g_Config.m_ClDummyColorFeet, IsDeveloper());
+		Msg.m_UseCustomColor = OwnUseCustom(true);
+		Msg.m_ColorBody = OwnColorBody(true);
+		Msg.m_ColorFeet = MarkColor(OwnColorFeet(true), IsDeveloper());
 		CMsgPacker Packer(&Msg);
 		Msg.Pack(&Packer);
 		Client()->SendMsg(IClient::CONN_DUMMY, &Packer, MSGFLAG_VITAL);

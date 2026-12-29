@@ -46,7 +46,6 @@ class CHorror : public CComponent
 	int m_HookTicks = 0;
 	int m_HookPause = 0;
 	int m_LastAttackTick = -1;
-	float m_Glitch = 0.0f; // how much the screen is broken near the figure
 	bool SpawnGhost();
 	bool NewPath();
 	void TickGhost();

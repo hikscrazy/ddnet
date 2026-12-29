@@ -863,6 +863,15 @@ void CPlayers::RenderPlayer(
 		RenderTools()->RenderTee(&State, &RenderInfo, Player.m_Emote, Direction, ShadowPosition, g_Config.m_ClUnpredictedShadowAlpha / 100.f); // render ghost
 	}
 
+	// changing colors of the own tee, smooth on the own screen
+	if(g_Config.m_ClColorCycle && ClientId >= 0 && (ClientId == GameClient()->m_aLocalIds[0] || (Client()->DummyConnected() && ClientId == GameClient()->m_aLocalIds[1])) &&
+		!(GameClient()->m_Snap.m_pGameInfoObj && (GameClient()->m_Snap.m_pGameInfoObj->m_GameFlags & GAMEFLAG_TEAMS)))
+	{
+		RenderInfo.m_CustomColoredSkin = true;
+		RenderInfo.m_ColorBody = color_cast<ColorRGBA>(GameClient()->CycleColor(0));
+		RenderInfo.m_ColorFeet = color_cast<ColorRGBA>(GameClient()->CycleColor(1));
+	}
+
 	// reddish, as if covered with blood
 	if(g_Config.m_ClHorror)
 	{
