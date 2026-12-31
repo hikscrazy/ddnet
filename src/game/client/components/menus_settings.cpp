@@ -32,17 +32,18 @@ void CMenus::PopupConfirmColonization()
 }
 
 static int s_ClientPage = 0;
+static int s_ClientExtraPage = 0;
 static int s_ClientWeatherPage = 0;
 
 void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 {
 	int &s_Page = s_ClientPage;
-	static CButtonContainer s_aPageButtons[8];
-	const char *apPages[8] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Прочее", "Автоответы", "Музыка", "Магазин"};
+	static CButtonContainer s_aPageButtons[9];
+	const char *apPages[9] = {"Визуалы", "Настройки", "Оптимизация", "Рофлы", "Прочее", "Автоответы", "Музыка", "Магазин", "Помощник"};
 
 	CUIRect Bar, Button, Option;
 	MainView.HSplitTop(28.0f, &Bar, &MainView);
-	const float Width = Bar.w / 8.0f;
+	const float Width = Bar.w / 9.0f;
 	// weather and music do not work in this mode: they scream, turn red and fall down
 	CHorror &Horror = GameClient()->m_Horror;
 	struct SFalling
@@ -66,7 +67,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 
 	if(g_Config.m_ClHorror && s_Page == 6)
 		s_Page = 4;
-	for(int i = 0; i < 8; i++)
+	for(int i = 0; i < 9; i++)
 	{
 		Bar.VSplitLeft(Width, &Button, &Bar);
 		Button.VMargin(3.0f, &Button);
@@ -86,6 +87,15 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 	{
 		NextRow();
 		Ui()->DoScrollbarOption(&g_Config.m_ClSightShadow, &g_Config.m_ClSightShadow, &Option, "Тени за блоками", 0, 100);
+		{
+			NextRow();
+			CUIRect Left, Right;
+			Option.VSplitMid(&Left, &Right, 6.0f);
+			if(DoButton_CheckBox(&g_Config.m_ClHitbox, "Хитбоксы Тии", g_Config.m_ClHitbox, &Left))
+				g_Config.m_ClHitbox ^= 1;
+			if(DoButton_CheckBox(&g_Config.m_ClHitboxOwn, "Только свой хитбокс", g_Config.m_ClHitboxOwn, &Right))
+				g_Config.m_ClHitboxOwn ^= 1;
+		}
 
 		if(g_Config.m_ClHorror)
 		{
@@ -198,6 +208,14 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			}
 		}
 
+		NextRow();
+		if(DoButton_CheckBox(&g_Config.m_ClMenuRainbow, "Радужные кнопки в главном меню", g_Config.m_ClMenuRainbow, &Option))
+			g_Config.m_ClMenuRainbow ^= 1;
+		if(!g_Config.m_ClMenuRainbow)
+		{
+			static CButtonContainer s_MenuColorReset;
+			DoLine_ColorPicker(&s_MenuColorReset, 25.0f, 13.0f, 5.0f, &MainView, "Цвет кнопок", &g_Config.m_ClMenuColor, color_cast<ColorRGBA>(ColorHSLA(11206528)), false);
+		}
 	}
 	else if(s_Page == 2)
 	{
@@ -358,7 +376,7 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		CUIRect Bottom, Caption;
 		MainView.HSplitBottom(36.0f, &MainView, &Bottom);
 		MainView.HSplitBottom(34.0f, &MainView, &Caption);
-		static int s_SubPage = 0;
+		int &s_SubPage = s_ClientExtraPage;
 		static CButtonContainer s_MainTab, s_ColorsTab, s_VoiceTab;
 		NextRow();
 		CUIRect Left, Right;
@@ -375,8 +393,13 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 		if(s_SubPage == 2)
 		{
 			NextRow();
+			CVoiceChat &Voice = GameClient()->m_VoiceChat;
 			if(DoButton_CheckBox(&g_Config.m_ClVoice, "Голосовой чат", g_Config.m_ClVoice, &Option))
+			{
 				g_Config.m_ClVoice ^= 1;
+				if(g_Config.m_ClVoice)
+					Voice.RequestPermission();
+			}
 			NextRow();
 			Ui()->DoScrollbarOption(&g_Config.m_ClVoiceX, &g_Config.m_ClVoiceX, &Option, "Кнопка: влево-вправо", 0, 100);
 			NextRow();
@@ -390,11 +413,27 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 			static CLineInput s_RoomInput(g_Config.m_ClVoiceRoom, sizeof(g_Config.m_ClVoiceRoom));
 			Ui()->DoClearableEditBox(&s_RoomInput, &Box, 14.0f);
 			NextRow();
-			const char *pStatus = !g_Config.m_ClVoice ? "Выключен" :
-					      GameClient()->m_VoiceChat.MicFailed() ? "Нет доступа к микрофону" :
-					      Client()->State() != IClient::STATE_ONLINE ? "Заработает на сервере" :
-					      GameClient()->m_VoiceChat.Connected() ? "Подключено" : "Подключение...";
-			Ui()->DoLabel(&Option, pStatus, 14.0f, TEXTALIGN_ML);
+			{
+				CUIRect Left, Right;
+				Option.VSplitMid(&Left, &Right, 6.0f);
+				static CButtonContainer s_MicTest;
+				if(DoButton_Menu(&s_MicTest, Voice.MicOn() ? "Выключить микрофон" : "Включить микрофон", Voice.MicOn(), &Left) && g_Config.m_ClVoice && Client()->State() == IClient::STATE_ONLINE)
+					Voice.ToggleMicrophone();
+				if(DoButton_CheckBox(&Voice.m_HearSelf, "Слышать себя (проверка)", Voice.m_HearSelf, &Right))
+					Voice.m_HearSelf = !Voice.m_HearSelf;
+			}
+			char aStatus[160];
+			if(!g_Config.m_ClVoice)
+				str_copy(aStatus, "Выключен");
+			else if(Client()->State() != IClient::STATE_ONLINE)
+				str_copy(aStatus, "Заработает на сервере");
+			else
+				str_format(aStatus, sizeof(aStatus), "Серверы связи: %d из %d%s", Voice.Connected(), CVoiceChat::NUM_SERVERS, Voice.MicFailed() ? ". Нет доступа к микрофону" : "");
+			NextRow();
+			Ui()->DoLabel(&Option, aStatus, 14.0f, TEXTALIGN_ML);
+			str_format(aStatus, sizeof(aStatus), "Микрофон: %d%%   отправлено: %d   получено: %d", (int)(Voice.Level() * 100.0f), Voice.Sent(), Voice.Received());
+			NextRow();
+			Ui()->DoLabel(&Option, aStatus, 14.0f, TEXTALIGN_ML);
 			NextRow();
 			Ui()->DoLabel(&Option, "Слышат те, у кого HikClient, на том же сервере и с тем же паролем", 12.0f, TEXTALIGN_ML);
 			// shows where the button is
@@ -518,6 +557,97 @@ void CMenus::RenderSettingsClientMenu(CUIRect MainView)
 
 	if(s_Page == 7)
 		RenderShop(MainView);
+
+	// the helper finds a function by the words of a question
+	if(s_Page == 8)
+	{
+		struct STopic
+		{
+			const char *m_pTitle;
+			const char *m_pWords; // beginnings of words, separated by spaces
+			const char *m_pAnswer;
+			int m_Page;
+			int m_Sub; // sub page of the visuals weather or of the fifth tab
+		};
+		static const STopic s_aTopics[] = {
+			{"Растяг", "растя растян 4:3 5:4 широк экран", "Настройки: ползунок «Растяг» или кнопки 4:3 и 5:4", 1, -1},
+			{"Цвет кнопок меню", "меню радуг кнопк перелив", "Настройки: выключи радугу и выбери цвет", 1, -1},
+			{"Тени за блоками", "тен затемн видимост блок", "Визуалы: ползунок «Тени за блоками»", 0, -1},
+			{"Хитбоксы", "хитбокс hitbox колли границ", "Визуалы: галочка «Хитбоксы Тии»", 0, -1},
+			{"Дождь и лужи", "дожд ливень луж капл погод", "Визуалы, раздел «Дождь»", 0, 0},
+			{"Снег", "снег метел зим", "Визуалы, раздел «Снег»", 0, 1},
+			{"Солнце", "солнц луч свет", "Визуалы, раздел «Солнце»", 0, 2},
+			{"Молния", "молни гроз гром", "Визуалы, раздел «Молния»", 0, 3},
+			{"Туман", "туман дымк", "Визуалы, раздел «Туман»", 0, 4},
+			{"Частицы и лаги", "частиц лаг фпс fps тормоз оптим", "Оптимизация: «Убрать частицы»", 2, -1},
+			{"Колонизация", "колониз рофл прикол", "Вкладка «Рофлы»", 3, -1},
+			{"Автострельба", "стрельб стрел пистол автомат", "Прочее: «Автострельба пистолетом»", 4, 0},
+			{"Сообщения над игроками", "сообщен чат над голов пузыр", "Прочее: «Сообщения над игроками»", 4, 0},
+			{"Страшная атмосфера", "страш хоррор ужас атмосфер", "Прочее: кнопка внизу", 4, 0},
+			{"Рандом цвета", "цвет скин перекрас радуг мигат", "Прочее, «Рандом цвета»", 4, 1},
+			{"Голосовой чат", "голос войс voice микроф говор звонок", "Прочее, «Голосовой чат»", 4, 2},
+			{"Автоответы", "автоответ ответ отмет ник", "Вкладка «Автоответы»", 5, -1},
+			{"Музыка", "музык плеер песн трек", "Вкладка «Музыка», файлы в папке HIKclient", 6, -1},
+			{"Монеты и магазин", "монет магаз текстур череп купить оруж эмоц", "Вкладка «Магазин»", 7, -1},
+		};
+		constexpr int NUM_TOPICS = std::size(s_aTopics);
+		static CLineInputBuffered<128> s_Question;
+		static CButtonContainer s_aOpenButtons[NUM_TOPICS];
+		static CScrollRegion s_Scroll;
+		s_Question.SetEmptyText("Напиши, что нужно: например «как сделать растяг»");
+		CUIRect Box;
+		MainView.HSplitTop(28.0f, &Box, &MainView);
+		Ui()->DoClearableEditBox(&s_Question, &Box, 14.0f);
+		MainView.HSplitTop(8.0f, nullptr, &MainView);
+
+		// the more words of a topic are in the question, the higher it is
+		std::vector<std::pair<int, int>> vFound; // score, topic
+		const char *pQuestion = s_Question.GetString();
+		for(int i = 0; i < NUM_TOPICS; i++)
+		{
+			int Score = str_utf8_find_nocase(s_aTopics[i].m_pTitle, pQuestion) ? 1 : 0;
+			char aWord[64];
+			const char *pWords = s_aTopics[i].m_pWords;
+			while((pWords = str_next_token(pWords, " ", aWord, sizeof(aWord))))
+				Score += str_utf8_find_nocase(pQuestion, aWord) ? 2 : 0;
+			if(Score > 0 || pQuestion[0] == '\0')
+				vFound.emplace_back(Score, i);
+		}
+		std::stable_sort(vFound.begin(), vFound.end(), [](const auto &A, const auto &B) { return A.first > B.first; });
+		if(vFound.empty())
+		{
+			NextRow();
+			Ui()->DoLabel(&Option, "Не понял. Напиши одно слово: растяг, тени, дождь, голос, музыка...", 14.0f, TEXTALIGN_MC);
+		}
+
+		CScrollRegionParams ScrollParams;
+		ScrollParams.m_ScrollUnit = 80.0f;
+		s_Scroll.Begin(&MainView, &ScrollParams);
+		for(const auto &[Score, i] : vFound)
+		{
+			const STopic &Topic = s_aTopics[i];
+			MainView.HSplitTop(30.0f, &Option, &MainView);
+			if(!s_Scroll.AddRect(Option))
+				continue;
+			Option.HSplitTop(26.0f, &Option, nullptr);
+			CUIRect Open;
+			Option.VSplitRight(100.0f, &Option, &Open);
+			char aBuf[256];
+			str_format(aBuf, sizeof(aBuf), "%s — %s", Topic.m_pTitle, Topic.m_pAnswer);
+			SLabelProperties Props;
+			Props.m_MaxWidth = Option.w;
+			Ui()->DoLabel(&Option, aBuf, 13.0f, TEXTALIGN_ML, Props);
+			if(DoButton_Menu(&s_aOpenButtons[i], "Открыть", 0, &Open))
+			{
+				s_Page = Topic.m_Page;
+				if(Topic.m_Page == 0 && Topic.m_Sub >= 0)
+					s_ClientWeatherPage = Topic.m_Sub;
+				if(Topic.m_Page == 4 && Topic.m_Sub >= 0)
+					s_ClientExtraPage = Topic.m_Sub;
+			}
+		}
+		s_Scroll.End();
+	}
 
 	// over everything else
 	for(const SFalling &Falling : vFalling)

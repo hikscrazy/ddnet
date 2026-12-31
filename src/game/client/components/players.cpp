@@ -1096,6 +1096,45 @@ void CPlayers::OnRender()
 		RenderHookCollLine(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, RenderLastId);
 		RenderPlayer(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, &aRenderInfo[RenderLastId], RenderLastId);
 	}
+
+	if(g_Config.m_ClHitbox)
+		RenderHitboxes(ScreenRect);
+}
+
+// square: collision with blocks, circle: collision with tees and hook, dot: freeze and death
+void CPlayers::RenderHitboxes(const CScreenRect &ScreenRect)
+{
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	const auto &&Line = [&](vec2 From, vec2 To) {
+		const vec2 Direction = normalize(To - From);
+		const vec2 Side(-Direction.y * 0.8f, Direction.x * 0.8f);
+		const vec2 A = From + Side, B = From - Side, D = To + Side, E = To - Side;
+		const IGraphics::CFreeformItem Quad(A.x, A.y, B.x, B.y, D.x, D.y, E.x, E.y);
+		Graphics()->QuadsDrawFreeform(&Quad, 1);
+	};
+	const int Local = GameClient()->m_Snap.m_LocalClientId;
+	const float Half = CCharacterCore::PhysicalSize() / 2.0f;
+	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
+	{
+		if((g_Config.m_ClHitboxOwn && ClientId != Local) || !IsPlayerInfoAvailable(ClientId))
+			continue;
+		const vec2 Pos = GameClient()->m_aClients[ClientId].m_RenderPos;
+		if(!ScreenRect.Inside(Pos))
+			continue;
+		if(ClientId == Local)
+			Graphics()->SetColor(0.2f, 1.0f, 0.3f, 0.9f);
+		else
+			Graphics()->SetColor(1.0f, 0.25f, 0.2f, 0.9f);
+		Line(Pos + vec2(-Half, -Half), Pos + vec2(Half, -Half));
+		Line(Pos + vec2(Half, -Half), Pos + vec2(Half, Half));
+		Line(Pos + vec2(Half, Half), Pos + vec2(-Half, Half));
+		Line(Pos + vec2(-Half, Half), Pos + vec2(-Half, -Half));
+		for(int i = 0; i < 24; i++)
+			Line(Pos + direction(i * 2.0f * pi / 24.0f) * Half, Pos + direction((i + 1) * 2.0f * pi / 24.0f) * Half);
+		Line(Pos + vec2(-1.5f, 0.0f), Pos + vec2(1.5f, 0.0f));
+	}
+	Graphics()->QuadsEnd();
 }
 
 void CPlayers::CreateNinjaTeeRenderInfo()

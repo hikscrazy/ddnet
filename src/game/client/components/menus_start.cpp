@@ -48,7 +48,12 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		const float Time = Client()->GlobalTime() * 0.12f + Index * 0.09f;
 		const float Light = Ui()->MouseInside(&Rect) ? 0.65f : 0.5f;
 		const auto &&Color = [&](float Offset) {
-			return color_cast<ColorRGBA>(ColorHSLA(std::fmod(Time + Offset, 1.0f), 0.85f, Light)).WithAlpha(0.8f);
+			if(g_Config.m_ClMenuRainbow)
+				return color_cast<ColorRGBA>(ColorHSLA(std::fmod(Time + Offset, 1.0f), 0.85f, Light)).WithAlpha(0.8f);
+			// the chosen color, a little lighter and darker across the button
+			ColorHSLA Own(g_Config.m_ClMenuColor);
+			Own.l = std::clamp(Own.l + (Offset - 0.16f) * 0.3f + (Light - 0.5f), 0.0f, 1.0f);
+			return color_cast<ColorRGBA>(Own).WithAlpha(0.8f);
 		};
 		Rect.Draw4(Color(0.0f), Color(0.25f), Color(0.08f), Color(0.33f), IGraphics::CORNER_ALL, Rect.h / 2.0f);
 		Rect.HSplitTop(Rect.h / 2.0f, &Rect, nullptr);

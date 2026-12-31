@@ -125,7 +125,7 @@ static void RunConnection(SVoiceNet &Net, uint32_t Id)
 {
 	using namespace std::chrono;
 	NETADDR Address;
-	if(net_host_lookup(Net.m_Host.c_str(), &Address, NETTYPE_IPV4) != 0)
+	if(net_host_lookup(Net.m_Host.c_str(), &Address, NETTYPE_IPV4 | NETTYPE_IPV6) != 0)
 		return;
 	Address.port = Net.m_Port;
 	NETADDR Bind = {};
@@ -204,27 +204,24 @@ bool CVoiceChat::Active() const
 	return g_Config.m_ClVoice && Client()->State() == IClient::STATE_ONLINE;
 }
 
-bool CVoiceChat::Connected() const
+int CVoiceChat::Connected() const
 {
-	return m_pNet && m_pNet->m_Connected;
+	int Count = 0;
+	for(const auto &pNet : m_apNets)
+		Count += pNet && pNet->m_Connected;
+	return Count;
 }
 
 void CVoiceChat::Connect(const char *pRoomKey)
 {
+	const bool WasOn = MicOn();
 	Disconnect();
 	str_copy(m_aRoomKey, pRoomKey);
 	m_Key = sha256(m_aRoomKey, str_length(m_aRoomKey));
 	secure_random_fill(&m_Id, sizeof(m_Id));
+	m_Sequence = 0;
+	m_Sent = m_Received = 0;
 
-	auto pNet = std::make_shared<SVoiceNet>();
-	// "host:port"
-	pNet->m_Host = g_Config.m_ClVoiceServer;
-	const size_t Colon = pNet->m_Host.rfind(':');
-	if(Colon != std::string::npos)
-	{
-		pNet->m_Port = str_toint(pNet->m_Host.c_str() + Colon + 1);
-		pNet->m_Host.resize(Colon);
-	}
 	// the topic does not tell the server address or the password
 	char aTopicSource[300];
 	str_format(aTopicSource, sizeof(aTopicSource), "topic|%s", m_aRoomKey);
@@ -232,20 +229,59 @@ void CVoiceChat::Connect(const char *pRoomKey)
 	char aHex[SHA256_MAXSTRSIZE];
 	sha256_str(Topic, aHex, sizeof(aHex));
 	aHex[24] = '\0';
-	pNet->m_Topic = std::string("hikclient/voice1/") + aHex;
-	m_pNet = pNet;
-	std::thread(NetworkThread, pNet, m_Id).detach();
+
+	// "host:port,host:port,..."
+	std::string Servers = g_Config.m_ClVoiceServers;
+	size_t Start = 0;
+	for(int i = 0; i < NUM_SERVERS && Start < Servers.size(); i++)
+	{
+		size_t End = Servers.find(',', Start);
+		if(End == std::string::npos)
+			End = Servers.size();
+		auto pNet = std::make_shared<SVoiceNet>();
+		pNet->m_Host = Servers.substr(Start, End - Start);
+		Start = End + 1;
+		const size_t Colon = pNet->m_Host.rfind(':');
+		if(Colon != std::string::npos)
+		{
+			pNet->m_Port = str_toint(pNet->m_Host.c_str() + Colon + 1);
+			pNet->m_Host.resize(Colon);
+		}
+		pNet->m_Topic = std::string("hikclient/voice1/") + aHex;
+		m_apNets[i] = pNet;
+		std::thread(NetworkThread, pNet, m_Id).detach();
+	}
+	if(WasOn)
+		StartMicrophone();
 }
 
 void CVoiceChat::Disconnect()
 {
 	StopMicrophone();
-	if(m_pNet)
-		m_pNet->m_Stop = true;
-	m_pNet = nullptr;
+	for(auto &pNet : m_apNets)
+	{
+		if(pNet)
+			pNet->m_Stop = true;
+		pNet = nullptr;
+	}
 	for(auto &[Id, Peer] : m_Peers)
 		opus_decoder_destroy(Peer.m_pDecoder);
 	m_Peers.clear();
+}
+
+void CVoiceChat::ToggleMicrophone()
+{
+	if(m_Microphone)
+		StopMicrophone();
+	else
+		StartMicrophone();
+}
+
+void CVoiceChat::RequestPermission()
+{
+#if defined(CONF_PLATFORM_ANDROID)
+	SDL_AndroidRequestPermission("android.permission.RECORD_AUDIO");
+#endif
 }
 
 void CVoiceChat::OnShutdown()
@@ -296,6 +332,7 @@ void CVoiceChat::StopMicrophone()
 	if(m_Microphone)
 		SDL_CloseAudioDevice(m_Microphone);
 	m_Microphone = 0;
+	m_Level = 0.0f;
 	if(m_pEncoder)
 		opus_encoder_destroy(m_pEncoder);
 	m_pEncoder = nullptr;
@@ -333,6 +370,10 @@ void CVoiceChat::SendSound()
 	while((int)m_vCaptured.size() >= FRAME_SIZE)
 	{
 		unsigned char aPacket[HEADER_SIZE + 400];
+		int Peak = 0;
+		for(int i = 0; i < FRAME_SIZE; i++)
+			Peak = std::max(Peak, std::abs((int)m_vCaptured[i]));
+		m_Level = Peak / 32768.0f;
 		const int Size = opus_encode(m_pEncoder, m_vCaptured.data(), FRAME_SIZE, aPacket + HEADER_SIZE, sizeof(aPacket) - HEADER_SIZE);
 		m_vCaptured.erase(m_vCaptured.begin(), m_vCaptured.begin() + FRAME_SIZE);
 		if(Size <= 0 || !Connected())
@@ -343,18 +384,29 @@ void CVoiceChat::SendSound()
 		mem_copy(aPacket + 5, &m_Sequence, 4);
 		aPacket[9] = std::max(GameClient()->m_Snap.m_LocalClientId, 0);
 		Crypt(m_Id, m_Sequence, aPacket + HEADER_SIZE, Size);
-		std::lock_guard<std::mutex> Lock(m_pNet->m_Mutex);
-		if(m_pNet->m_Out.size() < 25)
-			m_pNet->m_Out.emplace_back(aPacket, aPacket + HEADER_SIZE + Size);
+		for(const auto &pNet : m_apNets)
+		{
+			if(!pNet || !pNet->m_Connected)
+				continue;
+			std::lock_guard<std::mutex> Lock(pNet->m_Mutex);
+			if(pNet->m_Out.size() < 25)
+				pNet->m_Out.emplace_back(aPacket, aPacket + HEADER_SIZE + Size);
+		}
+		m_Sent++;
 	}
 }
 
 void CVoiceChat::ReceiveSound()
 {
 	std::deque<std::vector<unsigned char>> In;
+	for(const auto &pNet : m_apNets)
 	{
-		std::lock_guard<std::mutex> Lock(m_pNet->m_Mutex);
-		In.swap(m_pNet->m_In);
+		if(!pNet)
+			continue;
+		std::lock_guard<std::mutex> Lock(pNet->m_Mutex);
+		for(auto &vPacket : pNet->m_In)
+			In.push_back(std::move(vPacket));
+		pNet->m_In.clear();
 	}
 	for(auto &vPacket : In)
 	{
@@ -363,7 +415,7 @@ void CVoiceChat::ReceiveSound()
 		uint32_t Sender, Sequence;
 		mem_copy(&Sender, vPacket.data() + 1, 4);
 		mem_copy(&Sequence, vPacket.data() + 5, 4);
-		if(Sender == m_Id || (m_Peers.size() >= 16 && !m_Peers.count(Sender)))
+		if((Sender == m_Id && !m_HearSelf) || (m_Peers.size() >= 16 && !m_Peers.count(Sender)))
 			continue;
 		CPeer &Peer = m_Peers[Sender];
 		if(!Peer.m_pDecoder)
@@ -376,6 +428,11 @@ void CVoiceChat::ReceiveSound()
 				continue;
 			}
 		}
+		// already played from another relay
+		if(Sequence <= Peer.m_LastSequence)
+			continue;
+		Peer.m_LastSequence = Sequence;
+		m_Received++;
 		const int Size = vPacket.size() - HEADER_SIZE;
 		Crypt(Sender, Sequence, vPacket.data() + HEADER_SIZE, Size);
 		short aSound[FRAME_SIZE * 3];
@@ -438,7 +495,7 @@ void CVoiceChat::OnRender()
 {
 	if(!Active())
 	{
-		if(m_pNet)
+		if(m_apNets[0])
 			Disconnect();
 		return;
 	}
@@ -446,7 +503,7 @@ void CVoiceChat::OnRender()
 	char aAddress[NETADDR_MAXSTRSIZE], aRoomKey[256];
 	net_addr_str(&Client()->ServerAddress(), aAddress, sizeof(aAddress), true);
 	str_format(aRoomKey, sizeof(aRoomKey), "%s|%s", aAddress, g_Config.m_ClVoiceRoom);
-	if(!m_pNet || str_comp(aRoomKey, m_aRoomKey) != 0)
+	if(!m_apNets[0] || str_comp(aRoomKey, m_aRoomKey) != 0)
 		Connect(aRoomKey);
 
 	SendSound();
@@ -500,10 +557,7 @@ bool CVoiceChat::OnTouchState(std::vector<IInput::CTouchFingerState> &vTouchFing
 		}
 		if(Tap)
 		{
-			if(m_Microphone)
-				StopMicrophone();
-			else
-				StartMicrophone();
+			ToggleMicrophone();
 		}
 		vHeld.push_back(Finger);
 		It = vTouchFingerStates.erase(It);
